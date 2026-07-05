@@ -43,9 +43,8 @@ Get-NetTCPConnection -LocalPort 3000 -State Listen | ForEach-Object { Stop-Proce
 ## Monthly routine
 
 1. Every day: mark meals in **Day Entry** (or directly on the **Sheet**).
-2. Month end: **Sheet → Send Emails** → every worker gets their bill. **PDF** for the signed paper copy.
-3. **Close Month** → sheet becomes read-only.
-4. **Start New Month** → fresh sheet with all active employees.
+2. Month end: emails go out **automatically** on the last day of the month at `AUTO_EMAIL_TIME` (set to 23:50). You can still press **Send Emails** manually anytime. **PDF** for the signed paper copy.
+3. From the **1st of the next month** the old sheet **closes automatically** and a **fresh sheet for the new month is created** — nothing to press. (If the server was off at that moment it catches up on next start; emails are sent first if they weren't yet.) Manual **Close Month** / **Start New Month** still work as before.
 5. Old months: **History** tab → View / PDF / re-send emails. Closed month can be **Reopened** for corrections (only while no other month is open).
 
 ## Employees

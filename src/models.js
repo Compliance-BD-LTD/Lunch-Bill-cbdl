@@ -32,6 +32,7 @@ const monthSheetSchema = new mongoose.Schema(
     },
     closedAt: Date,
     emailsSentAt: Date,
+    autoEmailedAt: Date,
   },
   { timestamps: true }
 );

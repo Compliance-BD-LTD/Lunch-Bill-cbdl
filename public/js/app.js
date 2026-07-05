@@ -209,6 +209,19 @@ function renderSheet() {
   table.innerHTML = html;
   table.classList.toggle('readonly', !editable);
   if (editable) attachCellHandlers(table);
+  scrollToToday();
+}
+
+// bring today's column into view (right after the sticky Sl+Name columns)
+function scrollToToday() {
+  requestAnimationFrame(() => {
+    const table = $('#sheetTable');
+    const todayTh = table.querySelector('thead th.today-col');
+    if (!todayTh) return;
+    const wrap = $('#sheetWrap');
+    const stickyW = table.querySelector('th.col-sl').offsetWidth + table.querySelector('th.col-name').offsetWidth;
+    wrap.scrollLeft = Math.max(0, todayTh.offsetLeft - stickyW - 8);
+  });
 }
 
 function esc(s) {

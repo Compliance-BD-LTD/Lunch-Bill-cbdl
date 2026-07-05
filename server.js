@@ -6,6 +6,7 @@ const MongoStore = require('connect-mongo');
 const mongoose = require('mongoose');
 const { connectDB } = require('./src/db');
 const { router } = require('./src/routes');
+const { startAutoEmail } = require('./src/autoEmail');
 
 async function main() {
   await connectDB();
@@ -39,6 +40,7 @@ async function main() {
 
   const port = Number(process.env.PORT) || 3000;
   app.listen(port, () => console.log(`Lunch Bill app running at http://localhost:${port}`));
+  startAutoEmail();
 }
 
 main().catch((err) => {

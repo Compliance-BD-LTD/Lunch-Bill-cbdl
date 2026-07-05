@@ -1,0 +1,10 @@
+node_modules
+.git
+.env
+.env.example
+*.log
+~$*
+Lunch_Bill_Template.xlsx
+README.md
+Dockerfile
+.dockerignore

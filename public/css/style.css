@@ -137,6 +137,10 @@ main { padding: 12px; max-width: 1400px; margin: 0 auto; }
 .grid .fri { background: var(--friday); }
 .grid td.day-cell.fri:hover { background: #e8d5e8; }
 .grid .today-col { outline: 2px solid var(--accent); outline-offset: -2px; }
+.grid thead th.today-col { background: var(--accent); color: #fff; }
+.grid thead th.today-col .dow { color: #fff7e6; }
+.grid td.day-cell.today-col { background: #fff7e6; }
+.grid td.day-cell.today-col:hover { background: #ffedc7; }
 .grid tr.guest-row td { background: var(--guest); font-weight: 600; }
 .grid tr.total-row td {
   background: #dbe7d9; font-weight: 700; padding: 6px 4px;
