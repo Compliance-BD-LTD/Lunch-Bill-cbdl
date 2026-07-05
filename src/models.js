@@ -1,0 +1,73 @@
+const mongoose = require('mongoose');
+
+const employeeSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    email: { type: String, trim: true, lowercase: true, default: '' },
+    rate: { type: Number, required: true, min: 0, default: 30 },
+    active: { type: Boolean, default: true },
+    order: { type: Number, default: 0 },
+  },
+  { timestamps: true }
+);
+
+const sheetRowSchema = new mongoose.Schema({
+  employee: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee' },
+  name: { type: String, required: true },
+  email: { type: String, default: '' },
+  rate: { type: Number, required: true },
+  // meals["5"] = number of meals on day 5
+  meals: { type: Map, of: Number, default: {} },
+});
+
+const monthSheetSchema = new mongoose.Schema(
+  {
+    year: { type: Number, required: true },
+    month: { type: Number, required: true, min: 1, max: 12 },
+    status: { type: String, enum: ['open', 'closed'], default: 'open' },
+    rows: [sheetRowSchema],
+    guest: {
+      rate: { type: Number, default: 30 },
+      meals: { type: Map, of: Number, default: {} },
+    },
+    closedAt: Date,
+    emailsSentAt: Date,
+  },
+  { timestamps: true }
+);
+
+monthSheetSchema.index({ year: 1, month: 1 }, { unique: true });
+
+function rowTotals(row) {
+  let meals = 0;
+  for (const v of row.meals.values()) meals += v || 0;
+  return { meals, amount: meals * row.rate };
+}
+
+function sheetTotals(sheet) {
+  let meals = 0;
+  let amount = 0;
+  for (const row of sheet.rows) {
+    const t = rowTotals(row);
+    meals += t.meals;
+    amount += t.amount;
+  }
+  let guestMeals = 0;
+  for (const v of sheet.guest.meals.values()) guestMeals += v || 0;
+  const guestAmount = guestMeals * (sheet.guest.rate || 0);
+  return {
+    meals,
+    amount,
+    guestMeals,
+    guestAmount,
+    grandMeals: meals + guestMeals,
+    grandAmount: amount + guestAmount,
+  };
+}
+
+module.exports = {
+  Employee: mongoose.model('Employee', employeeSchema),
+  MonthSheet: mongoose.model('MonthSheet', monthSheetSchema),
+  rowTotals,
+  sheetTotals,
+};
