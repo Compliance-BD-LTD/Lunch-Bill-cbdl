@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="bn">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Lunch Bill — Compliance BD Ltd.</title>
+  <title data-i18n="pageTitle">দুপুরের খাবারের হিসাব — Compliance BD Ltd.</title>
   <link rel="icon" href="/img/icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#1e6f5c">
@@ -18,18 +18,24 @@
     <div class="topbar-title">
       <img src="/img/icon.png" alt="" class="logo-img">
       <div>
-        <h1>Lunch Bill</h1>
+        <h1 data-i18n="appTitle">খাবারের হিসাব</h1>
         <small>Compliance BD Ltd.</small>
       </div>
     </div>
-    <button class="btn btn-ghost" id="logoutBtn">Logout</button>
+    <div class="topbar-actions">
+      <select class="language-switch" aria-label="ভাষা">
+        <option value="bn">বাংলা</option>
+        <option value="en">English</option>
+      </select>
+      <button class="btn btn-ghost" id="logoutBtn" data-i18n="logout">বের হোন</button>
+    </div>
   </header>
 
   <nav class="tabs" id="tabs">
-    <button class="tab active" data-tab="sheet">📋 Sheet</button>
-    <button class="tab" data-tab="day">✅ Day Entry</button>
-    <button class="tab" data-tab="employees">👥 Employees</button>
-    <button class="tab" data-tab="history">🗂️ History</button>
+    <button class="tab active" data-tab="sheet" data-i18n="tabSheet">📋 মাসিক হিসাব</button>
+    <button class="tab" data-tab="day" data-i18n="tabDay">✅ দিনের খাবার এন্ট্রি</button>
+    <button class="tab" data-tab="employees" data-i18n="tabEmployees">👥 কর্মী তালিকা</button>
+    <button class="tab" data-tab="history" data-i18n="tabHistory">🗂️ আগের মাসের হিসাব</button>
   </nav>
 
   <main>
@@ -37,27 +43,27 @@
     <section id="tab-sheet" class="tab-panel active">
       <div id="sheetToolbar" class="toolbar"></div>
       <div id="noMonth" class="card center-card" hidden>
-        <h2>No open month</h2>
-        <p>Start a new month to begin tracking lunch bills.</p>
+        <h2 data-i18n="noOpenMonth">কোনো মাস চালু নেই</h2>
+        <p data-i18n="startMonthHelp">খাবারের হিসাব রাখা শুরু করতে একটি নতুন মাস চালু করুন।</p>
         <div class="new-month-form">
           <select id="newMonthSel"></select>
           <select id="newYearSel"></select>
-          <button class="btn btn-primary" id="startMonthBtn">Start New Month</button>
+          <button class="btn btn-primary" id="startMonthBtn" data-i18n="startNewMonth">নতুন মাস চালু করুন</button>
         </div>
       </div>
       <div id="sheetWrap" class="grid-wrap" hidden>
         <table class="grid" id="sheetTable"></table>
       </div>
-      <p class="hint" id="sheetHint" hidden>💡 Tap a cell to mark 1 meal / clear it. Double-tap (or long-press on mobile) to enter a bigger number. Guest row: tap = +1 guest meal.</p>
+      <p class="hint" id="sheetHint" hidden data-i18n="sheetHint">💡 একটি ঘরে চাপ দিলে ১টি খাবার যোগ হবে বা মুছে যাবে। বেশি সংখ্যা দিতে দুবার চাপ দিন; মোবাইলে কিছুক্ষণ চেপে ধরুন। অতিথির ঘরে প্রতিবার চাপ দিলে ১টি করে খাবার যোগ হবে।</p>
     </section>
 
     <!-- ============ DAY ENTRY TAB ============ -->
     <section id="tab-day" class="tab-panel">
       <div class="toolbar">
         <div class="day-nav">
-          <button class="btn btn-ghost" id="dayPrev">←</button>
+          <button class="btn btn-ghost" id="dayPrev" data-i18n-title="previousDay" title="আগের দিন">←</button>
           <input type="date" id="dayPicker">
-          <button class="btn btn-ghost" id="dayNext">→</button>
+          <button class="btn btn-ghost" id="dayNext" data-i18n-title="nextDay" title="পরের দিন">→</button>
         </div>
         <span class="chip" id="dayInfo"></span>
       </div>
@@ -67,22 +73,22 @@
     <!-- ============ EMPLOYEES TAB ============ -->
     <section id="tab-employees" class="tab-panel">
       <div class="card">
-        <h3>Add Employee</h3>
+        <h3 data-i18n="addEmployee">নতুন কর্মী যোগ করুন</h3>
         <form id="empForm" class="emp-form">
-          <input type="text" id="empName" placeholder="Name" required>
-          <input type="email" id="empEmail" placeholder="Email (for monthly bill)">
+          <input type="text" id="empName" placeholder="নাম" data-i18n-placeholder="name" required>
+          <input type="email" id="empEmail" placeholder="ইমেইল (মাসিক বিল পাঠানোর জন্য)" data-i18n-placeholder="emailMonthly">
           <select id="empRate">
-            <option value="30">30 Tk / meal</option>
-            <option value="40">40 Tk / meal</option>
-            <option value="custom">Custom rate…</option>
+            <option value="30" data-i18n="rate30">প্রতি খাবার 30 টাকা</option>
+            <option value="40" data-i18n="rate40">প্রতি খাবার 40 টাকা</option>
+            <option value="custom" data-i18n="customRate">অন্য মূল্য…</option>
           </select>
-          <button type="submit" class="btn btn-primary">Add</button>
+          <button type="submit" class="btn btn-primary" data-i18n="add">যোগ করুন</button>
         </form>
       </div>
       <div class="toolbar">
         <span class="chip" id="empCount"></span>
-        <button class="btn btn-ghost" id="syncRowsBtn" title="Add newly added employees to the current open sheet">＋ Add new employees to current sheet</button>
-        <label class="chip check-chip"><input type="checkbox" id="showInactive"> Show inactive</label>
+        <button class="btn btn-ghost" id="syncRowsBtn" data-i18n="syncEmployees" data-i18n-title="syncEmployeesTitle" title="নতুন যোগ করা কর্মীদের চলতি মাসের খোলা হিসাবে যুক্ত করুন">＋ নতুন কর্মীদের চলতি মাসের হিসাবে আনুন</button>
+        <label class="chip check-chip"><input type="checkbox" id="showInactive"> <span data-i18n="showInactive">নিষ্ক্রিয় কর্মী দেখুন</span></label>
       </div>
       <div id="empList" class="emp-list"></div>
     </section>
@@ -100,6 +106,7 @@
 
   <div id="toasts" class="toasts"></div>
 
+  <script src="/js/i18n.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

@@ -20,6 +20,20 @@ const sheetRowSchema = new mongoose.Schema({
   meals: { type: Map, of: Number, default: {} },
 });
 
+const bazarItemSchema = new mongoose.Schema({
+  name: { type: String, required: true, trim: true, maxlength: 120 },
+  cost: { type: Number, required: true, min: 0 },
+});
+
+const bazarEntrySchema = new mongoose.Schema(
+  {
+    // Kept as YYYY-MM-DD so the selected local date never shifts with timezone.
+    date: { type: String, required: true },
+    items: { type: [bazarItemSchema], default: [] },
+  },
+  { timestamps: true }
+);
+
 const monthSheetSchema = new mongoose.Schema(
   {
     year: { type: Number, required: true },
@@ -30,6 +44,7 @@ const monthSheetSchema = new mongoose.Schema(
       rate: { type: Number, default: 30 },
       meals: { type: Map, of: Number, default: {} },
     },
+    bazarEntries: { type: [bazarEntrySchema], default: [] },
     closedAt: Date,
     emailsSentAt: Date,
     autoEmailedAt: Date,
@@ -66,9 +81,19 @@ function sheetTotals(sheet) {
   };
 }
 
+function bazarEntryTotal(entry) {
+  return (entry.items || []).reduce((total, item) => total + (Number(item.cost) || 0), 0);
+}
+
+function bazarTotal(sheet) {
+  return (sheet.bazarEntries || []).reduce((total, entry) => total + bazarEntryTotal(entry), 0);
+}
+
 module.exports = {
   Employee: mongoose.model('Employee', employeeSchema),
   MonthSheet: mongoose.model('MonthSheet', monthSheetSchema),
   rowTotals,
   sheetTotals,
+  bazarEntryTotal,
+  bazarTotal,
 };

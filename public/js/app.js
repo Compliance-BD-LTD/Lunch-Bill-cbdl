@@ -1,8 +1,7 @@
 /* Lunch Bill — Compliance BD Ltd. */
 'use strict';
 
-const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-const DOW = ['S','M','T','W','T','F','S'];
+const { t, getLanguage, translateError } = window.LunchBillI18n;
 
 const state = {
   employees: [],
@@ -24,24 +23,43 @@ function toast(msg, isError) {
 }
 
 async function api(path, opts = {}) {
-  const res = await fetch('/api' + path, {
-    headers: { 'Content-Type': 'application/json' },
-    ...opts,
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch('/api' + path, {
+      headers: { 'Content-Type': 'application/json' },
+      ...opts,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+  } catch (_) {
+    throw new Error(t('networkError'));
+  }
   if (res.status === 401) {
     location.href = '/login.html';
-    throw new Error('Not logged in');
+    throw new Error(t('notLoggedIn'));
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Request failed');
+  if (!res.ok) throw new Error(translateError(data.error || 'Request failed'));
   return data;
 }
 
-function tk(n) { return (n || 0).toLocaleString('en-IN') + ' Tk'; }
-function monthLabel(s) { return MONTHS[s.month - 1] + ' ' + s.year; }
+function tk(n) { return (n || 0).toLocaleString('en-IN') + ' ' + t('tk'); }
+function monthLabel(s) { return t('month' + s.month) + ' ' + s.year; }
 function daysInMonth(s) { return new Date(s.year, s.month, 0).getDate(); }
 function isFriday(s, d) { return new Date(s.year, s.month - 1, d).getDay() === 5; }
+function formatDate(value, withTime = false) {
+  const date = value instanceof Date ? value : new Date(value);
+  const base = `${date.getDate()} ${t('month' + (date.getMonth() + 1))} ${date.getFullYear()}`;
+  if (!withTime) return base;
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${base}, ${hours}:${minutes}`;
+}
+function localDateValue(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
 function mealsOf(row) { return row.meals || {}; }
 function rowMeals(row) {
@@ -50,7 +68,16 @@ function rowMeals(row) {
   return t;
 }
 
+function bazarEntryTotal(entry) {
+  return (entry.items || []).reduce((total, item) => total + (Number(item.cost) || 0), 0);
+}
+
+function totalBazarCost(s) {
+  return (s.bazarEntries || []).reduce((total, entry) => total + bazarEntryTotal(entry), 0);
+}
+
 function showModal(html) {
+  $('#modal').className = 'modal';
   $('#modal').innerHTML = html;
   $('#modalBackdrop').hidden = false;
 }
@@ -89,23 +116,32 @@ function renderSheetToolbar() {
   const s = state.sheet;
   const bar = $('#sheetToolbar');
   if (!s) { bar.innerHTML = ''; return; }
-  const t = computeTotals(s);
+  const totals = computeTotals(s);
   const isOpen = s.status === 'open';
   bar.innerHTML = `
-    <span class="chip ${isOpen ? 'open' : 'closed'}"><b>${monthLabel(s)}</b> — ${isOpen ? 'Open' : 'Closed'}</span>
-    <span class="chip">Meals: <b>${t.grandMeals}</b></span>
-    <span class="chip">Total: <b>${tk(t.grandAmount)}</b></span>
-    <span class="chip">Guest: <b>${t.guestMeals}</b> (${tk(t.guestAmount)})</span>
+    <span class="chip ${isOpen ? 'open' : 'closed'}"><b>${monthLabel(s)}</b> — ${isOpen ? t('open') : t('closed')}</span>
+    <span class="chip">${t('meals')}: <b>${totals.grandMeals}</b></span>
+    <span class="chip">${t('total')}: <b>${tk(totals.grandAmount)}</b></span>
+    <span class="chip">${t('guest')}: <b>${totals.guestMeals}</b> (${tk(totals.guestAmount)})</span>
     <span class="spacer"></span>
-    ${state.readonly && state.openSheetId !== s._id ? `<button class="btn" id="backCurrentBtn">← Current month</button>` : ''}
-    <button class="btn" id="pdfBtn">🧾 PDF</button>
-    <button class="btn" id="mailBtn">📧 Send Emails</button>
+    ${state.readonly && state.openSheetId !== s._id ? `<button class="btn" id="backCurrentBtn">← ${t('currentMonth')}</button>` : ''}
+    <button class="btn" id="pdfBtn">${t('pdf')}</button>
+    <button class="btn" id="mailBtn">${t('sendEmails')}</button>
     ${isOpen
-      ? `<button class="btn" id="guestRateBtn">Guest rate: ${s.guest.rate} Tk</button>
-         <button class="btn btn-danger" id="closeBtn">🔒 Close Month</button>`
-      : `<button class="btn" id="reopenBtn">🔓 Reopen</button>`}
+      ? `<button class="btn" id="guestRateBtn">${t('guestRate')}: ${s.guest.rate} ${t('tk')}</button>
+         <button class="btn btn-danger" id="closeBtn">${t('closeMonth')}</button>`
+      : `<button class="btn" id="reopenBtn">${t('reopen')}</button>`}
   `;
+  bar.querySelector('.spacer').insertAdjacentHTML(
+    'beforebegin',
+    `<span class="chip bazar-total-chip">${t('totalBazar')}: <b>${tk(totalBazarCost(s))}</b></span>`
+  );
+  $('#pdfBtn').insertAdjacentHTML(
+    'afterend',
+    `<button class="btn btn-bazar" id="bazarBtn">${isOpen ? t('addBazar') : t('viewBazar')}</button>`
+  );
   $('#pdfBtn').onclick = () => window.open('/api/months/' + s._id + '/pdf', '_blank');
+  $('#bazarBtn').onclick = () => openBazarModal(s);
   $('#mailBtn').onclick = () => confirmSendEmails(s);
   const back = $('#backCurrentBtn');
   if (back) back.onclick = () => loadCurrent();
@@ -115,26 +151,171 @@ function renderSheetToolbar() {
   if (reopenBtn) reopenBtn.onclick = async () => {
     try {
       await api('/months/' + s._id + '/reopen', { method: 'POST' });
-      toast(monthLabel(s) + ' reopened');
+      toast(t('monthReopened', { month: monthLabel(s) }));
       await loadCurrent();
     } catch (e) { toast(e.message, true); }
   };
   const grBtn = $('#guestRateBtn');
   if (grBtn) grBtn.onclick = () => {
     showModal(`
-      <h3>Guest meal rate</h3>
+      <h3>${t('guestMealRate')}</h3>
       <div class="row"><input type="number" id="mGuestRate" class="big-num" value="${s.guest.rate}" min="0"></div>
       <div class="modal-actions">
-        <button class="btn" onclick="closeModal()">Cancel</button>
-        <button class="btn btn-primary" id="mGuestSave">Save</button>
+        <button class="btn" onclick="closeModal()">${t('cancel')}</button>
+        <button class="btn btn-primary" id="mGuestSave">${t('save')}</button>
       </div>`);
     $('#mGuestSave').onclick = async () => {
       try {
         await api('/months/' + s._id + '/guest', { method: 'PUT', body: { rate: Number($('#mGuestRate').value) } });
         s.guest.rate = Number($('#mGuestRate').value);
-        closeModal(); renderSheet(); toast('Guest rate updated');
+        closeModal(); renderSheet(); toast(t('guestRateUpdated'));
       } catch (e) { toast(e.message, true); }
     };
+  };
+}
+
+// ---------------- daily bazar ----------------
+function bazarDateRange(s) {
+  const month = String(s.month).padStart(2, '0');
+  return {
+    min: `${s.year}-${month}-01`,
+    max: `${s.year}-${month}-${String(daysInMonth(s)).padStart(2, '0')}`,
+  };
+}
+
+function defaultBazarDate(s) {
+  const today = localDateValue();
+  const range = bazarDateRange(s);
+  return today >= range.min && today <= range.max ? today : range.min;
+}
+
+function bazarItemRow(item = {}) {
+  return `
+    <div class="bazar-input-row">
+      <input type="text" class="bazar-item-name" maxlength="120" placeholder="${t('itemNamePlaceholder')}" value="${esc(item.name || '')}" required>
+      <input type="number" class="bazar-item-cost" min="0" step="0.01" inputmode="decimal" placeholder="${t('cost')}" value="${item.cost ?? ''}" required>
+      <button type="button" class="btn btn-danger btn-sm" data-bazar-act="remove-item" title="${t('removeItem')}">&times;</button>
+    </div>`;
+}
+
+function formatBazarDate(value) {
+  const date = new Date(value + 'T12:00:00');
+  return `${t('weekday' + date.getDay())}, ${formatDate(date)}`;
+}
+
+function openBazarModal(s, editingId = null) {
+  const editable = s.status === 'open';
+  const entries = [...(s.bazarEntries || [])].sort((a, b) => b.date.localeCompare(a.date));
+  const editing = editingId ? entries.find((entry) => entry._id === editingId) : null;
+  const range = bazarDateRange(s);
+  const formDate = editing ? editing.date : defaultBazarDate(s);
+  const inputItems = editing ? editing.items : [{}];
+  const entryCards = entries.map((entry) => `
+    <div class="bazar-entry" data-id="${entry._id}">
+      <div class="bazar-entry-head">
+        <div><b>${formatBazarDate(entry.date)}</b><span>${t('itemCount', { count: entry.items.length })}</span></div>
+        <strong>${tk(bazarEntryTotal(entry))}</strong>
+      </div>
+      <div class="bazar-saved-items">
+        ${entry.items.map((item) => `<div><span>${esc(item.name)}</span><b>${tk(item.cost)}</b></div>`).join('')}
+      </div>
+      ${editable ? `<div class="bazar-entry-actions">
+        <button type="button" class="btn btn-sm" data-bazar-act="edit">${t('edit')}</button>
+        <button type="button" class="btn btn-sm btn-danger" data-bazar-act="delete">${t('delete')}</button>
+      </div>` : ''}
+    </div>`).join('') || `<p class="bazar-empty">${t('noBazar')}</p>`;
+
+  showModal(`
+    <div class="bazar-modal-title">
+      <div><h3>${editable ? (editing ? t('editBazar') : t('addBazar')) : t('bazarDetails')}</h3><small>${monthLabel(s)}</small></div>
+      <div class="bazar-grand-total"><span>${t('totalBazarCost')}</span><b>${tk(totalBazarCost(s))}</b></div>
+    </div>
+    ${editable ? `
+      <form id="bazarForm" class="bazar-form">
+        <label>${t('bazarDate')}<input type="date" id="bazarDate" min="${range.min}" max="${range.max}" value="${formDate}" required></label>
+        <div id="bazarInputRows">${inputItems.map(bazarItemRow).join('')}</div>
+        <button type="button" class="btn btn-sm" id="addBazarItemBtn">${t('addAnotherItem')}</button>
+        <div class="bazar-form-total">${t('thisDateTotal')}: <b id="bazarFormTotal">${tk(editing ? bazarEntryTotal(editing) : 0)}</b></div>
+        <div class="modal-actions">
+          ${editing ? `<button type="button" class="btn" id="cancelBazarEdit">${t('cancelEdit')}</button>` : ''}
+          <button type="button" class="btn" onclick="closeModal()">${t('close')}</button>
+          <button type="submit" class="btn btn-primary">${editing ? t('updateBazar') : t('saveBazar')}</button>
+        </div>
+      </form>` : `<div class="modal-actions"><button type="button" class="btn" onclick="closeModal()">${t('close')}</button></div>`}
+    <div class="bazar-history-title">${t('dateWiseBazar')}</div>
+    <div class="bazar-entries">${entryCards}</div>
+  `);
+  $('#modal').classList.add('bazar-modal');
+
+  $('.bazar-entries').onclick = async (event) => {
+    const btn = event.target.closest('[data-bazar-act]');
+    if (!btn) return;
+    const entryId = btn.closest('.bazar-entry').dataset.id;
+    if (btn.dataset.bazarAct === 'edit') return openBazarModal(s, entryId);
+    if (btn.dataset.bazarAct === 'delete') {
+      const entry = entries.find((candidate) => candidate._id === entryId);
+      if (!confirm(t('deleteBazarConfirm', { date: formatBazarDate(entry.date) }))) return;
+      try {
+        const result = await api(`/months/${s._id}/bazar/${entryId}`, { method: 'DELETE' });
+        s.bazarEntries = result.bazarEntries;
+        renderSheetToolbar();
+        openBazarModal(s);
+        toast(t('bazarDeleted'));
+      } catch (error) { toast(error.message, true); }
+    }
+  };
+
+  if (!editable) return;
+  const rows = $('#bazarInputRows');
+  const updateFormTotal = () => {
+    const total = [...rows.querySelectorAll('.bazar-item-cost')]
+      .reduce((sum, input) => sum + (Number(input.value) || 0), 0);
+    $('#bazarFormTotal').textContent = tk(total);
+  };
+  $('#addBazarItemBtn').onclick = () => {
+    rows.insertAdjacentHTML('beforeend', bazarItemRow());
+    rows.lastElementChild.querySelector('.bazar-item-name').focus();
+  };
+  rows.addEventListener('input', updateFormTotal);
+  rows.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-bazar-act="remove-item"]');
+    if (!btn) return;
+    if (rows.children.length === 1) {
+      btn.closest('.bazar-input-row').querySelectorAll('input').forEach((input) => { input.value = ''; });
+    } else {
+      btn.closest('.bazar-input-row').remove();
+    }
+    updateFormTotal();
+  });
+  const cancelEdit = $('#cancelBazarEdit');
+  if (cancelEdit) cancelEdit.onclick = () => openBazarModal(s);
+  $('#bazarForm').onsubmit = async (event) => {
+    event.preventDefault();
+    const items = [...rows.querySelectorAll('.bazar-input-row')].map((row) => {
+      const costValue = row.querySelector('.bazar-item-cost').value;
+      return {
+        name: row.querySelector('.bazar-item-name').value.trim(),
+        cost: costValue === '' ? null : Number(costValue),
+      };
+    });
+    if (items.some((item) => !item.name || item.cost === null || !Number.isFinite(item.cost) || item.cost < 0)) {
+      return toast(t('invalidBazarRow'), true);
+    }
+    const submit = event.submitter;
+    submit.disabled = true;
+    try {
+      const result = await api(`/months/${s._id}/bazar`, {
+        method: 'POST',
+        body: { entryId: editing ? editing._id : undefined, date: $('#bazarDate').value, items },
+      });
+      s.bazarEntries = result.bazarEntries;
+      renderSheetToolbar();
+      openBazarModal(s);
+      toast(editing ? t('bazarUpdated') : t('bazarSaved'));
+    } catch (error) {
+      submit.disabled = false;
+      toast(error.message, true);
+    }
   };
 }
 
@@ -166,12 +347,12 @@ function renderSheet() {
   const todayDay = today.getFullYear() === s.year && today.getMonth() + 1 === s.month ? today.getDate() : 0;
   const editable = s.status === 'open';
 
-  let html = '<thead><tr><th class="col-sl">Sl</th><th class="col-name">Employee Name</th>';
+  let html = `<thead><tr><th class="col-sl">${t('serial')}</th><th class="col-name">${t('employeeName')}</th>`;
   for (let d = 1; d <= n; d++) {
-    const dow = DOW[new Date(s.year, s.month - 1, d).getDay()];
+    const dow = t('weekdayShort' + new Date(s.year, s.month - 1, d).getDay());
     html += `<th class="${isFriday(s, d) ? 'fri' : ''}${d === todayDay ? ' today-col' : ''}">${d}<span class="dow">${dow}</span></th>`;
   }
-  html += '<th>Meal</th><th>Amount</th></tr></thead><tbody>';
+  html += `<th>${t('meal')}</th><th>${t('amount')}</th></tr></thead><tbody>`;
 
   s.rows.forEach((row, i) => {
     html += `<tr data-row="${row._id}"><td class="col-sl">${i + 1}</td>
@@ -186,7 +367,7 @@ function renderSheet() {
 
   // guest row
   html += `<tr class="guest-row" data-row="guest"><td class="col-sl">—</td>
-    <td class="col-name">Guest <span class="rate">(${s.guest.rate})</span></td>`;
+    <td class="col-name">${t('guest')} <span class="rate">(${s.guest.rate})</span></td>`;
   for (let d = 1; d <= n; d++) {
     const v = (s.guest.meals || {})[d] || '';
     html += `<td class="day-cell${isFriday(s, d) ? ' fri' : ''}${d === todayDay ? ' today-col' : ''}" data-day="${d}" data-row="guest">${v}</td>`;
@@ -195,15 +376,15 @@ function renderSheet() {
   html += `<td class="num row-meals">${gm || ''}</td><td class="num row-amount">${gm ? gm * s.guest.rate : ''}</td></tr>`;
 
   // total row
-  const t = computeTotals(s);
-  html += `<tr class="total-row"><td class="col-sl"></td><td class="col-name">Total =</td>`;
+  const totals = computeTotals(s);
+  html += `<tr class="total-row"><td class="col-sl"></td><td class="col-name">${t('total')} =</td>`;
   for (let d = 1; d <= n; d++) {
     let sum = 0;
     for (const r of s.rows) sum += mealsOf(r)[d] || 0;
     sum += (s.guest.meals || {})[d] || 0;
     html += `<td class="day-total" data-day="${d}">${sum || ''}</td>`;
   }
-  html += `<td class="grand-meals">${t.grandMeals}</td><td class="grand-amount">${t.grandAmount}</td></tr></tbody>`;
+  html += `<td class="grand-meals">${totals.grandMeals}</td><td class="grand-amount">${totals.grandAmount}</td></tr></tbody>`;
 
   const table = $('#sheetTable');
   table.innerHTML = html;
@@ -277,15 +458,15 @@ function openCountModal(cell) {
   const day = cell.dataset.day;
   const isGuest = cell.dataset.row === 'guest';
   const row = isGuest ? null : s.rows.find((r) => r._id === cell.dataset.row);
-  const name = isGuest ? 'Guest' : row.name;
+  const name = isGuest ? t('guest') : row.name;
   const cur = Number(cell.textContent) || 0;
   showModal(`
-    <h3>${esc(name)} — Day ${day}</h3>
+    <h3>${t('dayNumber', { name: esc(name), day })}</h3>
     <div class="row"><input type="number" id="mCount" class="big-num" value="${cur}" min="0" max="20"></div>
     <div class="modal-actions">
-      <button class="btn btn-danger" id="mClear">Clear</button>
-      <button class="btn" onclick="closeModal()">Cancel</button>
-      <button class="btn btn-primary" id="mSave">Save</button>
+      <button class="btn btn-danger" id="mClear">${t('clear')}</button>
+      <button class="btn" onclick="closeModal()">${t('cancel')}</button>
+      <button class="btn btn-primary" id="mSave">${t('save')}</button>
     </div>`);
   const input = $('#mCount');
   input.focus(); input.select();
@@ -332,9 +513,9 @@ function updateSheetCells(cell, isGuest) {
   colSum += (s.guest.meals || {})[day] || 0;
   const table = $('#sheetTable');
   table.querySelector(`.day-total[data-day="${day}"]`).textContent = colSum || '';
-  const t = computeTotals(s);
-  table.querySelector('.grand-meals').textContent = t.grandMeals;
-  table.querySelector('.grand-amount').textContent = t.grandAmount;
+  const totals = computeTotals(s);
+  table.querySelector('.grand-meals').textContent = totals.grandMeals;
+  table.querySelector('.grand-amount').textContent = totals.grandAmount;
   renderSheetToolbar();
 }
 
@@ -342,16 +523,19 @@ function updateSheetCells(cell, isGuest) {
 function setupNewMonthForm() {
   const mSel = $('#newMonthSel');
   const ySel = $('#newYearSel');
-  if (mSel.options.length) return;
   const now = new Date();
-  MONTHS.forEach((m, i) => mSel.add(new Option(m, i + 1)));
-  for (let y = now.getFullYear() - 1; y <= now.getFullYear() + 1; y++) ySel.add(new Option(y, y));
-  mSel.value = now.getMonth() + 1;
-  ySel.value = now.getFullYear();
+  if (!mSel.options.length) {
+    for (let month = 1; month <= 12; month++) mSel.add(new Option(t('month' + month), month));
+    for (let y = now.getFullYear() - 1; y <= now.getFullYear() + 1; y++) ySel.add(new Option(y, y));
+    mSel.value = now.getMonth() + 1;
+    ySel.value = now.getFullYear();
+  } else {
+    [...mSel.options].forEach((option) => { option.textContent = t('month' + option.value); });
+  }
   $('#startMonthBtn').onclick = async () => {
     try {
       await api('/months', { method: 'POST', body: { year: Number(ySel.value), month: Number(mSel.value) } });
-      toast('New month started');
+      toast(t('newMonthStarted'));
       await loadCurrent();
     } catch (e) { toast(e.message, true); }
   };
@@ -359,20 +543,20 @@ function setupNewMonthForm() {
 
 // ---------------- close month / emails ----------------
 function confirmCloseMonth(s) {
-  const t = computeTotals(s);
+  const totals = computeTotals(s);
   showModal(`
-    <h3>Close ${monthLabel(s)}?</h3>
-    <p>Total <b>${t.grandMeals}</b> meals — <b>${tk(t.grandAmount)}</b> (incl. guest ${t.guestMeals} meals).</p>
-    <p>After closing, the sheet becomes read-only and you can start the next month. You can still view it, download the PDF and send emails from History.</p>
+    <h3>${t('closeMonthQuestion', { month: monthLabel(s) })}</h3>
+    <p>${t('closeMonthSummary', { meals: `<b>${totals.grandMeals}</b>`, amount: `<b>${tk(totals.grandAmount)}</b>`, guestMeals: totals.guestMeals })}</p>
+    <p>${t('closeMonthHelp')}</p>
     <div class="modal-actions">
-      <button class="btn" onclick="closeModal()">Cancel</button>
-      <button class="btn btn-primary" id="mCloseGo">Close Month</button>
+      <button class="btn" onclick="closeModal()">${t('cancel')}</button>
+      <button class="btn btn-primary" id="mCloseGo">${t('closeMonth')}</button>
     </div>`);
   $('#mCloseGo').onclick = async () => {
     try {
       await api('/months/' + s._id + '/close', { method: 'POST' });
       closeModal();
-      toast(monthLabel(s) + ' closed ✔');
+      toast(t('monthClosed', { month: monthLabel(s) }));
       await loadCurrent();
     } catch (e) { toast(e.message, true); }
   };
@@ -382,30 +566,33 @@ function confirmSendEmails(s) {
   const withMail = s.rows.filter((r) => r.email).length;
   const withoutMail = s.rows.length - withMail;
   showModal(`
-    <h3>Send lunch bills — ${monthLabel(s)}</h3>
-    <p>Each worker gets their own bill: dates, total meals and amount.</p>
-    <p><b>${withMail}</b> workers have an email address.${withoutMail ? ` <b>${withoutMail}</b> have none and will be skipped (add emails in the Employees tab).` : ''}</p>
-    ${s.emailsSentAt ? `<p>⚠️ Already sent on ${new Date(s.emailsSentAt).toLocaleString()}. Sending again will email everyone again.</p>` : ''}
+    <h3>${t('sendBillsTitle', { month: monthLabel(s) })}</h3>
+    <p>${t('sendBillsHelp')}</p>
+    <p>${t('workersHaveEmail', { count: `<b>${withMail}</b>` })}${withoutMail ? t('workersNoEmail', { count: `<b>${withoutMail}</b>` }) : ''}</p>
+    ${s.emailsSentAt ? `<p>${t('alreadySent', { date: formatDate(s.emailsSentAt, true) })}</p>` : ''}
     <div class="modal-actions">
-      <button class="btn" onclick="closeModal()">Cancel</button>
-      <button class="btn btn-primary" id="mMailGo" ${withMail ? '' : 'disabled'}>Send ${withMail} emails</button>
+      <button class="btn" onclick="closeModal()">${t('cancel')}</button>
+      <button class="btn btn-primary" id="mMailGo" ${withMail ? '' : 'disabled'}>${t('sendEmailCount', { count: withMail })}</button>
     </div>`);
   $('#mMailGo').onclick = async () => {
     const btn = $('#mMailGo');
-    btn.disabled = true; btn.textContent = 'Sending…';
+    btn.disabled = true; btn.textContent = t('sending');
     try {
       const { results } = await api('/months/' + s._id + '/send-emails', { method: 'POST' });
       const rows = results.map((r) => {
         const cls = r.status === 'sent' ? 'ok' : r.status === 'failed' ? 'fail' : 'skip';
         const icon = r.status === 'sent' ? '✔' : r.status === 'failed' ? '✖' : '−';
-        return `<div class="${cls}">${icon} ${esc(r.name)} ${r.email ? '&lt;' + esc(r.email) + '&gt;' : ''} ${r.detail ? '— ' + esc(r.detail) : ''}</div>`;
+        const detail = r.detail === 'no email address'
+          ? t('noEmail')
+          : r.detail && getLanguage() === 'bn' ? t('emailSendFailed') : r.detail;
+        return `<div class="${cls}">${icon} ${esc(r.name)} ${r.email ? '&lt;' + esc(r.email) + '&gt;' : ''} ${detail ? '— ' + esc(detail) : ''}</div>`;
       }).join('');
       const sent = results.filter((r) => r.status === 'sent').length;
       showModal(`
-        <h3>Email result</h3>
-        <p><b>${sent}</b> sent, ${results.filter((r) => r.status === 'failed').length} failed, ${results.filter((r) => r.status === 'skipped').length} skipped.</p>
+        <h3>${t('emailResult')}</h3>
+        <p>${t('emailResultSummary', { sent: `<b>${sent}</b>`, failed: results.filter((r) => r.status === 'failed').length, skipped: results.filter((r) => r.status === 'skipped').length })}</p>
         <div class="mail-result">${rows}</div>
-        <div class="modal-actions"><button class="btn btn-primary" onclick="closeModal()">Done</button></div>`);
+        <div class="modal-actions"><button class="btn btn-primary" onclick="closeModal()">${t('done')}</button></div>`);
       s.emailsSentAt = new Date().toISOString();
     } catch (e) {
       closeModal();
@@ -428,7 +615,7 @@ function defaultDayDate() {
 async function renderDay() {
   // day entry always works on the OPEN month
   if (!state.openSheetId) {
-    $('#dayList').innerHTML = '<div class="card center-card"><h2>No open month</h2><p>Start a new month on the Sheet tab first.</p></div>';
+    $('#dayList').innerHTML = `<div class="card center-card"><h2>${t('noOpenMonth')}</h2><p>${t('startMonthFirst')}</p></div>`;
     $('#dayInfo').textContent = '';
     return;
   }
@@ -444,10 +631,10 @@ async function renderDay() {
 
   const day = Number(state.dayDate.slice(8, 10));
   const dateObj = new Date(s.year, s.month - 1, day);
-  const dayName = dateObj.toLocaleDateString('en-GB', { weekday: 'long' });
+  const dayName = t('weekday' + dateObj.getDay());
   let marked = 0;
   for (const r of s.rows) if (mealsOf(r)[day]) marked++;
-  $('#dayInfo').innerHTML = `${dayName}${dateObj.getDay() === 5 ? ' 🕌' : ''} — <b>${marked}</b>/${s.rows.length} marked`;
+  $('#dayInfo').innerHTML = `${dayName}${dateObj.getDay() === 5 ? ' 🕌' : ''} — ${t('marked', { marked: `<b>${marked}</b>`, total: s.rows.length })}`;
 
   const list = $('#dayList');
   let html = '';
@@ -456,11 +643,11 @@ async function renderDay() {
   const gv = (s.guest.meals || {})[day] || 0;
   html += `
     <div class="day-item guest-item" data-row="guest">
-      <div class="who"><div class="nm">👤 Guest</div><div class="sub">${s.guest.rate} Tk/meal — not linked to anyone</div></div>
+      <div class="who"><div class="nm">👤 ${t('guest')}</div><div class="sub">${t('ratePerMeal', { rate: s.guest.rate })} — ${t('notLinked')}</div></div>
       <div class="counter">
-        <button data-act="minus">−</button>
+        <button data-act="minus" title="${t('decreaseMeal')}">−</button>
         <span class="cnt">${gv}</span>
-        <button data-act="plus">＋</button>
+        <button data-act="plus" title="${t('increaseMeal')}">＋</button>
       </div>
     </div>`;
 
@@ -468,11 +655,11 @@ async function renderDay() {
     const v = mealsOf(r)[day] || 0;
     html += `
       <div class="day-item${v ? ' has-meal' : ''}" data-row="${r._id}">
-        <div class="who"><div class="nm">${esc(r.name)}</div><div class="sub">${r.rate} Tk/meal</div></div>
+        <div class="who"><div class="nm">${esc(r.name)}</div><div class="sub">${t('ratePerMeal', { rate: r.rate })}</div></div>
         <div class="counter">
-          <button data-act="minus" ${v ? '' : 'disabled'}>−</button>
+          <button data-act="minus" title="${t('decreaseMeal')}" ${v ? '' : 'disabled'}>−</button>
           <span class="cnt">${v}</span>
-          <button data-act="plus">＋</button>
+          <button data-act="plus" title="${t('increaseMeal')}">＋</button>
         </div>
       </div>`;
   }
@@ -505,7 +692,7 @@ async function renderDay() {
       if (state.sheet && state.sheet._id === s._id) renderSheetToolbar();
       let marked2 = 0;
       for (const r of s.rows) if (mealsOf(r)[day]) marked2++;
-      $('#dayInfo').innerHTML = `${dayName}${dateObj.getDay() === 5 ? ' 🕌' : ''} — <b>${marked2}</b>/${s.rows.length} marked`;
+      $('#dayInfo').innerHTML = `${dayName}${dateObj.getDay() === 5 ? ' 🕌' : ''} — ${t('marked', { marked: `<b>${marked2}</b>`, total: s.rows.length })}`;
     } catch (ex) {
       toast(ex.message, true);
     }
@@ -530,20 +717,20 @@ async function renderEmployees() {
   state.employees = await api('/employees');
   const showInactive = $('#showInactive').checked;
   const list = state.employees.filter((e) => showInactive || e.active);
-  $('#empCount').innerHTML = `<b>${state.employees.filter((e) => e.active).length}</b> active employees`;
+  $('#empCount').innerHTML = t('activeEmployees', { count: `<b>${state.employees.filter((e) => e.active).length}</b>` });
   $('#empList').innerHTML = list.map((e) => `
     <div class="emp-item${e.active ? '' : ' inactive'}" data-id="${e._id}">
       <div class="who">
         <div class="nm">${esc(e.name)}</div>
-        <div class="sub">${e.rate} Tk/meal ${e.email ? '· 📧 ' + esc(e.email) : '· <i>no email</i>'}${e.active ? '' : ' · INACTIVE'}</div>
+        <div class="sub">${t('ratePerMeal', { rate: e.rate })} ${e.email ? '· 📧 ' + esc(e.email) : `· <i>${t('noEmail')}</i>`}${e.active ? '' : ` · ${t('inactive')}`}</div>
       </div>
       <div class="actions">
-        <button class="btn btn-sm" data-act="edit">✏️</button>
+        <button class="btn btn-sm" data-act="edit" title="${t('edit')}">✏️</button>
         ${e.active
-          ? '<button class="btn btn-sm btn-danger" data-act="off" title="Deactivate">🚫</button>'
-          : '<button class="btn btn-sm" data-act="on" title="Reactivate">↩️</button>'}
+          ? `<button class="btn btn-sm btn-danger" data-act="off" title="${t('deactivate')}">🚫</button>`
+          : `<button class="btn btn-sm" data-act="on" title="${t('reactivate')}">↩️</button>`}
       </div>
-    </div>`).join('') || '<div class="card center-card"><p>No employees yet. Add one above or run <code>npm run seed</code>.</p></div>';
+    </div>`).join('') || `<div class="card center-card"><p>${t('noEmployees')}</p></div>`;
 
   $('#empList').onclick = (e) => {
     const btn = e.target.closest('button[data-act]');
@@ -558,20 +745,20 @@ async function renderEmployees() {
 async function toggleEmployee(emp, active) {
   try {
     await api('/employees/' + emp._id, { method: 'PUT', body: { active } });
-    toast(emp.name + (active ? ' reactivated' : ' deactivated'));
+    toast(t(active ? 'employeeReactivated' : 'employeeDeactivated', { name: emp.name }));
     renderEmployees();
   } catch (e) { toast(e.message, true); }
 }
 
 function editEmployeeModal(emp) {
   showModal(`
-    <h3>Edit employee</h3>
-    <div class="row"><input type="text" id="mEmpName" value="${esc(emp.name)}" placeholder="Name"></div>
-    <div class="row"><input type="email" id="mEmpEmail" value="${esc(emp.email || '')}" placeholder="Email"></div>
-    <div class="row"><input type="number" id="mEmpRate" value="${emp.rate}" min="0" placeholder="Rate (Tk/meal)"></div>
+    <h3>${t('editEmployeeTitle')}</h3>
+    <div class="row"><input type="text" id="mEmpName" value="${esc(emp.name)}" placeholder="${t('name')}"></div>
+    <div class="row"><input type="email" id="mEmpEmail" value="${esc(emp.email || '')}" placeholder="${t('email')}"></div>
+    <div class="row"><input type="number" id="mEmpRate" value="${emp.rate}" min="0" placeholder="${t('ratePlaceholder')}"></div>
     <div class="modal-actions">
-      <button class="btn" onclick="closeModal()">Cancel</button>
-      <button class="btn btn-primary" id="mEmpSave">Save</button>
+      <button class="btn" onclick="closeModal()">${t('cancel')}</button>
+      <button class="btn btn-primary" id="mEmpSave">${t('save')}</button>
     </div>`);
   $('#mEmpSave').onclick = async () => {
     try {
@@ -584,7 +771,7 @@ function editEmployeeModal(emp) {
         },
       });
       closeModal();
-      toast('Saved. Open sheet updated too.');
+      toast(t('employeeSaved'));
       renderEmployees();
       if (state.sheet && state.sheet._id === state.openSheetId) loadCurrent();
     } catch (e) { toast(e.message, true); }
@@ -595,7 +782,7 @@ $('#empForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   let rate = $('#empRate').value;
   if (rate === 'custom') {
-    rate = prompt('Rate (Tk per meal):', '30');
+    rate = prompt(t('customRatePrompt'), '30');
     if (rate === null) return;
   }
   try {
@@ -604,7 +791,7 @@ $('#empForm').addEventListener('submit', async (e) => {
       body: { name: $('#empName').value, email: $('#empEmail').value, rate: Number(rate) || 30 },
     });
     $('#empName').value = ''; $('#empEmail').value = ''; $('#empRate').value = '30';
-    toast(emp.addedToSheet ? emp.name + ' added to the current sheet ✔' : 'Employee added (no open month yet)');
+    toast(emp.addedToSheet ? t('employeeAddedSheet', { name: emp.name }) : t('employeeAddedNoMonth'));
     renderEmployees();
     if (emp.addedToSheet) await loadCurrent();
   } catch (ex) { toast(ex.message, true); }
@@ -613,10 +800,10 @@ $('#empForm').addEventListener('submit', async (e) => {
 $('#showInactive').addEventListener('change', renderEmployees);
 
 $('#syncRowsBtn').addEventListener('click', async () => {
-  if (!state.openSheetId) return toast('No open month', true);
+  if (!state.openSheetId) return toast(t('noOpenMonthShort'), true);
   try {
     const res = await api('/months/' + state.openSheetId + '/sync-rows', { method: 'POST' });
-    toast(res.added ? `${res.added} employee(s) added to the sheet` : 'Sheet already has all active employees');
+    toast(res.added ? t('employeesSynced', { count: res.added }) : t('employeesAlreadySynced'));
     if (res.added) loadCurrent();
   } catch (e) { toast(e.message, true); }
 });
@@ -626,19 +813,20 @@ async function renderHistory() {
   const months = await api('/months');
   $('#historyList').innerHTML = months.map((m) => `
     <div class="history-item" data-id="${m._id}">
-      <span class="label">${m.label}</span>
-      <span class="chip ${m.status === 'open' ? 'open' : 'closed'}">${m.status === 'open' ? 'Open' : 'Closed'}</span>
+      <span class="label">${monthLabel(m)}</span>
+      <span class="chip ${m.status === 'open' ? 'open' : 'closed'}">${m.status === 'open' ? t('open') : t('closed')}</span>
       <span class="stats">
-        ${m.workers} workers · ${m.totals.grandMeals} meals · <b>${tk(m.totals.grandAmount)}</b>
-        · Guest: ${m.totals.guestMeals}
-        ${m.emailsSentAt ? ' · 📧 sent ' + new Date(m.emailsSentAt).toLocaleDateString('en-GB') : ''}
+        ${m.workers} ${t('workers')} · ${m.totals.grandMeals} ${t('meals')} · <b>${tk(m.totals.grandAmount)}</b>
+        · ${t('guest')}: ${m.totals.guestMeals}
+        · ${t('bazar')}: <b>${tk(m.bazarTotal)}</b>
+        ${m.emailsSentAt ? ` · 📧 ${t('sentOn')} ${formatDate(m.emailsSentAt)}` : ''}
       </span>
       <span class="actions">
-        <button class="btn btn-sm" data-act="view">👁 View</button>
-        <button class="btn btn-sm" data-act="pdf">🧾 PDF</button>
-        <button class="btn btn-sm" data-act="mail">📧 Emails</button>
+        <button class="btn btn-sm" data-act="view">${t('view')}</button>
+        <button class="btn btn-sm" data-act="pdf">${t('pdf')}</button>
+        <button class="btn btn-sm" data-act="mail">${t('emails')}</button>
       </span>
-    </div>`).join('') || '<div class="card center-card"><p>No months yet.</p></div>';
+    </div>`).join('') || `<div class="card center-card"><p>${t('noMonths')}</p></div>`;
 
   $('#historyList').onclick = async (e) => {
     const btn = e.target.closest('button[data-act]');
@@ -654,6 +842,14 @@ async function renderHistory() {
     document.querySelector('.tab[data-tab="sheet"]').click();
   };
 }
+
+window.addEventListener('languagechange', () => {
+  renderSheet();
+  const activeTab = document.querySelector('.tab.active')?.dataset.tab;
+  if (activeTab === 'day') renderDay();
+  if (activeTab === 'employees') renderEmployees();
+  if (activeTab === 'history') renderHistory();
+});
 
 // ---------------- boot ----------------
 (async function init() {

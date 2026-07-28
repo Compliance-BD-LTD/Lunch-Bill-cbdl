@@ -1,5 +1,12 @@
 const express = require('express');
-const { Employee, MonthSheet, rowTotals, sheetTotals } = require('./models');
+const {
+  Employee,
+  MonthSheet,
+  rowTotals,
+  sheetTotals,
+  bazarEntryTotal,
+  bazarTotal,
+} = require('./models');
 const { buildMonthPdf } = require('./pdf');
 const { sendMonthEmails } = require('./mailer');
 
@@ -117,6 +124,7 @@ router.get('/months', async (req, res) => {
       emailsSentAt: s.emailsSentAt,
       closedAt: s.closedAt,
       totals: sheetTotals(s),
+      bazarTotal: bazarTotal(s),
       workers: s.rows.length,
     }))
   );
@@ -211,6 +219,82 @@ router.put('/months/:id/guest', async (req, res) => {
   }
   await sheet.save();
   res.json({ ok: true, sheetTotals: sheetTotals(sheet) });
+});
+
+// ---------- Daily bazar ----------
+function validBazarDate(sheet, value) {
+  const date = String(value || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const [year, month, day] = date.split('-').map(Number);
+  const parsed = new Date(year, month - 1, day);
+  if (
+    year !== sheet.year ||
+    month !== sheet.month ||
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() + 1 !== month ||
+    parsed.getDate() !== day
+  ) return null;
+  return date;
+}
+
+function cleanBazarItems(items) {
+  if (!Array.isArray(items) || !items.length || items.length > 100) return null;
+  const cleaned = [];
+  for (const item of items) {
+    const name = String(item && item.name || '').trim();
+    const rawCost = item && item.cost;
+    if (rawCost === '' || rawCost === null || rawCost === undefined) return null;
+    const cost = Number(rawCost);
+    if (!name || name.length > 120 || !Number.isFinite(cost) || cost < 0) return null;
+    cleaned.push({ name, cost: Math.round(cost * 100) / 100 });
+  }
+  return cleaned;
+}
+
+router.post('/months/:id/bazar', async (req, res) => {
+  const sheet = await MonthSheet.findById(req.params.id);
+  if (!assertOpen(sheet, res)) return;
+  const { entryId, date, items } = req.body || {};
+  const validDate = validBazarDate(sheet, date);
+  if (!validDate) return res.status(400).json({ error: 'Choose a valid date in this month.' });
+  const cleanedItems = cleanBazarItems(items);
+  if (!cleanedItems) {
+    return res.status(400).json({ error: 'Add at least one item with a valid name and cost.' });
+  }
+
+  let entry = entryId ? sheet.bazarEntries.id(entryId) : null;
+  if (entryId && !entry) return res.status(404).json({ error: 'Bazar entry not found.' });
+  const duplicate = sheet.bazarEntries.find(
+    (candidate) => candidate.date === validDate && String(candidate._id) !== String(entryId || '')
+  );
+  if (duplicate) {
+    return res.status(400).json({ error: 'Bazar for this date already exists. Edit that entry instead.' });
+  }
+
+  if (entry) {
+    entry.date = validDate;
+    entry.items = cleanedItems;
+  } else {
+    sheet.bazarEntries.push({ date: validDate, items: cleanedItems });
+    entry = sheet.bazarEntries[sheet.bazarEntries.length - 1];
+  }
+  await sheet.save();
+  res.json({
+    ok: true,
+    entry: { ...entry.toObject(), total: bazarEntryTotal(entry) },
+    bazarEntries: sheet.bazarEntries,
+    total: bazarTotal(sheet),
+  });
+});
+
+router.delete('/months/:id/bazar/:entryId', async (req, res) => {
+  const sheet = await MonthSheet.findById(req.params.id);
+  if (!assertOpen(sheet, res)) return;
+  const entry = sheet.bazarEntries.id(req.params.entryId);
+  if (!entry) return res.status(404).json({ error: 'Bazar entry not found.' });
+  entry.deleteOne();
+  await sheet.save();
+  res.json({ ok: true, bazarEntries: sheet.bazarEntries, total: bazarTotal(sheet) });
 });
 
 // add active employees that are missing from the open sheet (joined mid-month)

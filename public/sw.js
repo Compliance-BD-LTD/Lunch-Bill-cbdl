@@ -1,7 +1,7 @@
 // Minimal service worker: makes the app installable and serves a cached
 // shell only when the network is unavailable. Data always comes from the network.
-const CACHE = 'lunch-bill-v1';
-const SHELL = ['/login.html', '/css/style.css', '/img/icon-192.png'];
+const CACHE = 'lunch-bill-v2';
+const SHELL = ['/login.html', '/css/style.css', '/js/i18n.js', '/img/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));

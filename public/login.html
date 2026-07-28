@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="bn">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login — Lunch Bill</title>
+  <title data-i18n="loginTitle">প্রবেশ করুন — দুপুরের খাবারের হিসাব</title>
   <link rel="icon" href="/img/icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#1e6f5c">
@@ -14,25 +14,31 @@
   </script>
 </head>
 <body class="login-body">
+  <select class="language-switch login-language" aria-label="ভাষা">
+    <option value="bn">বাংলা</option>
+    <option value="en">English</option>
+  </select>
   <div class="login-card">
     <img src="/img/logo.png" alt="Compliance BD Ltd." class="login-logo-img">
     <form id="loginForm">
-      <label>Username
+      <label><span data-i18n="username">ব্যবহারকারীর নাম</span>
         <input type="text" id="username" autocomplete="username" required autofocus>
       </label>
-      <label>Password
+      <label><span data-i18n="password">পাসওয়ার্ড</span>
         <input type="password" id="password" autocomplete="current-password" required>
       </label>
-      <button type="submit" class="btn btn-primary btn-block" id="loginBtn">Login</button>
+      <button type="submit" class="btn btn-primary btn-block" id="loginBtn" data-i18n="login">প্রবেশ করুন</button>
       <p id="loginError" class="login-error" hidden></p>
     </form>
   </div>
+  <script src="/js/i18n.js"></script>
   <script>
+    const { t, translateError } = window.LunchBillI18n;
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = document.getElementById('loginBtn');
       const err = document.getElementById('loginError');
-      btn.disabled = true; btn.textContent = 'Logging in...'; err.hidden = true;
+      btn.disabled = true; btn.textContent = t('loggingIn'); err.hidden = true;
       try {
         const res = await fetch('/api/login', {
           method: 'POST',
@@ -43,12 +49,15 @@
           }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Login failed');
+        if (!res.ok) throw new Error(translateError(data.error || 'Login failed'));
         location.href = '/';
       } catch (ex) {
-        err.textContent = ex.message; err.hidden = false;
-        btn.disabled = false; btn.textContent = 'Login';
+        err.textContent = translateError(ex.message); err.hidden = false;
+        btn.disabled = false; btn.textContent = t('login');
       }
+    });
+    window.addEventListener('languagechange', () => {
+      if (!document.getElementById('loginBtn').disabled) document.getElementById('loginBtn').textContent = t('login');
     });
   </script>
 </body>
