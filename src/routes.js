@@ -356,7 +356,8 @@ router.get('/months/:id/pdf', async (req, res) => {
   if (!sheet) return res.status(404).json({ error: 'Sheet not found' });
   const filename = `Lunch_Bill_${MONTH_NAMES[sheet.month - 1]}_${sheet.year}.pdf`;
   res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+  const disposition = req.query.download === '1' ? 'attachment' : 'inline';
+  res.setHeader('Content-Disposition', `${disposition}; filename="${filename}"`);
   buildMonthPdf(sheet, res);
 });
 

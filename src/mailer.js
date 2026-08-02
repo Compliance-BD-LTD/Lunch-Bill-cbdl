@@ -1,9 +1,7 @@
-const path = require('path');
-const fs = require('fs');
 const nodemailer = require('nodemailer');
 const { rowTotals } = require('./models');
 
-const LOGO_PATH = path.join(__dirname, '..', 'public', 'img', 'logo.png');
+const LOGO_URL = 'https://res.cloudinary.com/dxfwwgik2/image/upload/v1784432567/CBDL_Logo_dty14b.png';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -45,7 +43,7 @@ function billHtml(sheet, row) {
 
   return `
   <div style="font-family:Segoe UI,Arial,sans-serif;max-width:480px;margin:auto;color:#222">
-    <img src="cid:companylogo" alt="${company}" style="max-width:280px;width:100%;height:auto;display:block;margin-bottom:4px">
+    <img src="${LOGO_URL}" alt="${company}" width="280" style="max-width:280px;width:100%;height:auto;display:block;margin-bottom:4px">
     <p style="margin-top:4px;color:#555;font-weight:bold">Lunch Bill &mdash; ${label}</p>
     <p>Dear <b>${row.name}</b>,</p>
     <p>Your lunch bill for <b>${label}</b>:</p>
@@ -75,21 +73,23 @@ async function sendMonthEmails(sheet) {
       continue;
     }
     try {
-      await transport.sendMail({
-        from: process.env.MAIL_FROM || process.env.SMTP_USER,
-        to: row.email,
-        subject: `Lunch Bill - ${label} (${rowTotals(row).amount} Tk)`,
-        html: billHtml(sheet, row),
-        attachments: fs.existsSync(LOGO_PATH)
-          ? [{ filename: 'logo.png', path: LOGO_PATH, cid: 'companylogo' }]
-          : [],
-      });
+      await sendRowEmail(transport, sheet, row, label);
       results.push({ name: row.name, email: row.email, status: 'sent' });
     } catch (err) {
       results.push({ name: row.name, email: row.email, status: 'failed', detail: err.message });
     }
   }
+  if (typeof transport.close === 'function') transport.close();
   return results;
 }
 
-module.exports = { sendMonthEmails };
+async function sendRowEmail(transport, sheet, row, label = `${MONTH_NAMES[sheet.month - 1]} ${sheet.year}`) {
+  return transport.sendMail({
+    from: process.env.MAIL_FROM || process.env.SMTP_USER,
+    to: row.email,
+    subject: `Lunch Bill - ${label} (${rowTotals(row).amount} Tk)`,
+    html: billHtml(sheet, row),
+  });
+}
+
+module.exports = { getTransport, sendMonthEmails, sendRowEmail };

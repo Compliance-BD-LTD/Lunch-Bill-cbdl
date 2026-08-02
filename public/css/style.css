@@ -51,7 +51,6 @@ main { padding: 12px; max-width: 1400px; margin: 0 auto; }
 .btn-ghost { background: transparent; }
 .btn-block { width: 100%; }
 .btn-sm { padding: 4px 10px; font-size: 13px; }
-.print-pdf-frame { position: fixed; width: 1px; height: 1px; border: 0; opacity: 0; pointer-events: none; }
 
 /* ---------- topbar ---------- */
 .topbar {
