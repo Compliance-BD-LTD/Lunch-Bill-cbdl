@@ -61,6 +61,23 @@ function localDateValue(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
+function printMonthPdf(id) {
+  const frame = document.createElement('iframe');
+  frame.className = 'print-pdf-frame';
+  frame.title = t('print');
+  frame.onload = () => {
+    try {
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+    } catch (_) {
+      window.open('/api/months/' + id + '/pdf', '_blank');
+    }
+  };
+  frame.src = '/api/months/' + id + '/pdf';
+  document.body.appendChild(frame);
+  setTimeout(() => frame.remove(), 60000);
+}
+
 function mealsOf(row) { return row.meals || {}; }
 function rowMeals(row) {
   let t = 0;
@@ -126,6 +143,7 @@ function renderSheetToolbar() {
     <span class="spacer"></span>
     ${state.readonly && state.openSheetId !== s._id ? `<button class="btn" id="backCurrentBtn">← ${t('currentMonth')}</button>` : ''}
     <button class="btn" id="pdfBtn">${t('pdf')}</button>
+    <button class="btn" id="printBtn">${t('print')}</button>
     <button class="btn" id="mailBtn">${t('sendEmails')}</button>
     ${isOpen
       ? `<button class="btn" id="guestRateBtn">${t('guestRate')}: ${s.guest.rate} ${t('tk')}</button>
@@ -136,11 +154,12 @@ function renderSheetToolbar() {
     'beforebegin',
     `<span class="chip bazar-total-chip">${t('totalBazar')}: <b>${tk(totalBazarCost(s))}</b></span>`
   );
-  $('#pdfBtn').insertAdjacentHTML(
+  $('#printBtn').insertAdjacentHTML(
     'afterend',
     `<button class="btn btn-bazar" id="bazarBtn">${isOpen ? t('addBazar') : t('viewBazar')}</button>`
   );
   $('#pdfBtn').onclick = () => window.open('/api/months/' + s._id + '/pdf', '_blank');
+  $('#printBtn').onclick = () => printMonthPdf(s._id);
   $('#bazarBtn').onclick = () => openBazarModal(s);
   $('#mailBtn').onclick = () => confirmSendEmails(s);
   const back = $('#backCurrentBtn');
@@ -824,6 +843,7 @@ async function renderHistory() {
       <span class="actions">
         <button class="btn btn-sm" data-act="view">${t('view')}</button>
         <button class="btn btn-sm" data-act="pdf">${t('pdf')}</button>
+        <button class="btn btn-sm" data-act="print">${t('print')}</button>
         <button class="btn btn-sm" data-act="mail">${t('emails')}</button>
       </span>
     </div>`).join('') || `<div class="card center-card"><p>${t('noMonths')}</p></div>`;
@@ -833,6 +853,7 @@ async function renderHistory() {
     if (!btn) return;
     const id = btn.closest('.history-item').dataset.id;
     if (btn.dataset.act === 'pdf') return window.open('/api/months/' + id + '/pdf', '_blank');
+    if (btn.dataset.act === 'print') return printMonthPdf(id);
     const sheet = await api('/months/' + id);
     if (btn.dataset.act === 'mail') return confirmSendEmails(sheet);
     // view
