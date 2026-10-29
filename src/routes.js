@@ -1,10 +1,11 @@
 const { createRouter } = require('./router');
 const { accountRouter } = require('./accountRoutes');
-const { requirePermission } = require('./auth');
+const { requirePermission, requireAdmin } = require('./auth');
 const { audit, snapshot } = require('./audit');
 const {
   Employee,
   MonthSheet,
+  AuditLog,
   rowTotals,
   sheetTotals,
   bazarEntryTotal,
@@ -170,6 +171,15 @@ router.get('/months/:id', async (req, res) => {
   res.json(sheet);
 });
 
+// Includes older audit records, whose entityId already contains the sheet ID.
+router.get('/months/:id/meal-changes', requireAdmin, async (req, res) => {
+  const sheet = await MonthSheet.findById(req.params.id);
+  if (!sheet) return res.status(404).json({ error: 'Sheet not found' });
+  const logs = await AuditLog.find({ entityId: String(sheet._id), entity: { $in: ['meal', 'guest'] } })
+    .sort({ createdAt: -1, _id: -1 }).lean();
+  res.json({ sheetId: String(sheet._id), logs });
+});
+
 function assertOpen(sheet, res) {
   if (!sheet) {
     res.status(404).json({ error: 'Sheet not found' });
@@ -202,7 +212,9 @@ router.put('/months/:id/meal', async (req, res) => {
   else row.meals.set(String(d), c);
   await sheet.save();
   await audit(req, c === 0 ? 'delete' : before.count === 0 ? 'create' : 'update', 'meal',
-    { id: sheet._id, label: `${monthLabel(sheet)} / ${row.name} / ${d}` }, before, { name: row.name, day: d, count: c });
+    { id: sheet._id, label: `${monthLabel(sheet)} / ${row.name} / ${d}`,
+      context: { sheetId: String(sheet._id), rowId: String(row._id), employeeId: String(row.employee || ''), year: sheet.year, month: sheet.month, day: d } },
+    before, { name: row.name, day: d, count: c });
   res.json({ ok: true, totals: rowTotals(row), sheetTotals: sheetTotals(sheet) });
 });
 
@@ -220,7 +232,8 @@ router.put('/months/:id/guest', async (req, res) => {
     else sheet.guest.meals.set(String(d), c);
   }
   await sheet.save();
-  await audit(req, 'update', 'guest', { id: sheet._id, label: `${monthLabel(sheet)} / Guest${day !== undefined ? ' / ' + day : ''}` }, before, sheet.guest);
+  await audit(req, 'update', 'guest', { id: sheet._id, label: `${monthLabel(sheet)} / Guest${day !== undefined ? ' / ' + day : ''}`,
+    context: { sheetId: String(sheet._id), rowId: 'guest', year: sheet.year, month: sheet.month, ...(day !== undefined ? { day: Number(day) } : {}) } }, before, sheet.guest);
   res.json({ ok: true, sheetTotals: sheetTotals(sheet) });
 });
 

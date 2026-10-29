@@ -21,11 +21,13 @@ const auditLogSchema = new mongoose.Schema({
   entity: { type: String, required: true },
   entityId: String,
   label: String,
+  context: { sheetId: String, rowId: String, employeeId: String, year: Number, month: Number, day: Number },
   before: mongoose.Schema.Types.Mixed,
   after: mongoose.Schema.Types.Mixed,
 }, { timestamps: { createdAt: true, updatedAt: false } });
 auditLogSchema.index({ createdAt: -1, _id: -1 });
 auditLogSchema.index({ 'actor.username': 1, createdAt: -1 });
+auditLogSchema.index({ entityId: 1, entity: 1, createdAt: -1 });
 
 const employeeSchema = new mongoose.Schema(
   {

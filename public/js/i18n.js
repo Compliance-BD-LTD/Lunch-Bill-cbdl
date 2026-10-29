@@ -68,6 +68,11 @@
   };
 
   Object.assign(translations.en, {
+    mealRateLabel: 'Meal rate', sheetMealChanges: 'Meal activity', sheetChangesHelp: 'The latest editor appears below each meal count. Click their name for that cell’s history. Refresh to load staff changes.',
+    adminOnlyLabel: 'Admin only', changedBy: 'Changed by', cellHistory: 'Meal change history', noMealChanges: 'No meal changes recorded for this sheet yet.',
+    refreshLabel: 'Refresh', dayLabel: 'Day {day}', mealDay: 'Meal date', fieldLabel: 'Field', noValueChange: 'No values changed.',
+    yesLabel: 'Yes', noLabel: 'No', statusLabel: 'Status', bazarItemsLabel: 'Items and cost', yearLabel: 'Year', monthLabel: 'Month', closedTime: 'Closed at',
+    passwordChangedLabel: 'Password changed', addedToSheetLabel: 'Added to current sheet', sentCount: 'Emails sent', failedCount: 'Failed emails', skippedCount: 'Skipped emails', reasonLabel: 'Reason',
     rememberMe: 'Remember me (30 days)', showPassword: 'Show password', hidePassword: 'Hide password',
     tabUsers: 'Users & Roles', tabAudit: 'Log Report', users: 'Users', roles: 'Roles', addUser: 'Add User', addRole: 'Add Role',
     editUser: 'Edit User', editRole: 'Edit Role', role: 'Role', roleName: 'Role name', permissions: 'Permissions',
@@ -90,6 +95,11 @@
     loginThrottled: 'Too many login attempts. Try again in a minute.',
   });
   Object.assign(translations.bn, {
+    mealRateLabel: 'প্রতি খাবারের মূল্য', sheetMealChanges: 'খাবার পরিবর্তনের হিসাব', sheetChangesHelp: 'খাবারের সংখ্যার নিচে সর্বশেষ পরিবর্তনকারীর নাম দেখাবে। নামে চাপ দিলে ওই ঘরের আগের পরিবর্তনগুলো দেখা যাবে। স্টাফের নতুন পরিবর্তন দেখতে রিফ্রেশ করুন।',
+    adminOnlyLabel: 'শুধু অ্যাডমিন', changedBy: 'পরিবর্তন করেছেন', cellHistory: 'এই খাবারের পরিবর্তনের ইতিহাস', noMealChanges: 'এই মাসের খাবার পরিবর্তনের কোনো রেকর্ড এখনো নেই।',
+    refreshLabel: 'রিফ্রেশ', dayLabel: '{day} তারিখ', mealDay: 'খাবারের তারিখ', fieldLabel: 'তথ্য', noValueChange: 'কোনো তথ্য পরিবর্তন হয়নি।',
+    yesLabel: 'হ্যাঁ', noLabel: 'না', statusLabel: 'অবস্থা', bazarItemsLabel: 'পণ্য ও খরচ', yearLabel: 'বছর', monthLabel: 'মাস', closedTime: 'বন্ধের সময়',
+    passwordChangedLabel: 'পাসওয়ার্ড পরিবর্তন', addedToSheetLabel: 'চলতি মাসে যোগ হয়েছে', sentCount: 'পাঠানো ইমেইল', failedCount: 'ব্যর্থ ইমেইল', skippedCount: 'বাদ দেওয়া ইমেইল', reasonLabel: 'কারণ',
     rememberMe: 'আমাকে মনে রাখুন (৩০ দিন)', showPassword: 'পাসওয়ার্ড দেখুন', hidePassword: 'পাসওয়ার্ড লুকান',
     tabUsers: 'ইউজার ও রোল', tabAudit: 'লগ রিপোর্ট', users: 'ইউজার তালিকা', roles: 'রোল তালিকা', addUser: 'নতুন ইউজার', addRole: 'নতুন রোল',
     editUser: 'ইউজার সম্পাদনা', editRole: 'রোল সম্পাদনা', role: 'রোল', roleName: 'রোলের নাম', permissions: 'অনুমতি',
@@ -149,7 +159,7 @@
 
   function translateError(message) {
     const exact = {
-      'You do not have permission for this action.': 'permissionDenied', 'Only admins can manage users and roles.': 'adminOnly',
+      'You do not have permission for this action.': 'permissionDenied', 'Only admins can manage users and roles.': 'adminOnly', 'Only admins can access this section.': 'adminOnlyLabel',
       'Too many login attempts. Try again in a minute.': 'loginThrottled',
       'Not logged in': 'notLoggedIn', 'Wrong username or password': 'wrongLogin', 'Login failed': 'loginFailed', 'Request failed': 'requestFailed',
       'Name is required': 'nameRequired', 'Employee not found': 'employeeNotFound', 'Invalid year/month': 'invalidMonth',

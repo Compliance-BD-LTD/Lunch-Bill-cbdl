@@ -186,6 +186,12 @@ function renderSheetToolbar() {
     if (button) button.hidden = !can('months.manage');
   }
   $('#mailBtn').hidden = !can('emails.send');
+  if (state.user?.role === 'admin') {
+    const button = document.createElement('button');
+    button.className = 'btn'; button.textContent = t('sheetMealChanges');
+    button.onclick = () => $('#sheetMealChanges').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    bar.appendChild(button);
+  }
 }
 
 // ---------------- daily bazar ----------------
@@ -346,6 +352,7 @@ function renderSheet() {
   const s = state.sheet;
   renderSheetToolbar();
   if (!s) {
+    window.LunchBillAdmin?.refreshSheetChanges(null);
     $('#sheetWrap').hidden = true;
     $('#sheetHint').hidden = true;
     $('#noMonth').hidden = false;
@@ -374,7 +381,7 @@ function renderSheet() {
       <td class="col-name">${esc(row.name)} <span class="rate">(${row.rate})</span></td>`;
     for (let d = 1; d <= n; d++) {
       const v = mealsOf(row)[d] || '';
-      html += `<td class="day-cell${isFriday(s, d) ? ' fri' : ''}${d === todayDay ? ' today-col' : ''}" data-day="${d}" data-row="${row._id}">${v}</td>`;
+      html += `<td class="day-cell${isFriday(s, d) ? ' fri' : ''}${d === todayDay ? ' today-col' : ''}" data-day="${d}" data-row="${row._id}"><span class="meal-count">${v}</span></td>`;
     }
     const m = rowMeals(row);
     html += `<td class="num row-meals">${m || ''}</td><td class="num row-amount">${m ? m * row.rate : ''}</td></tr>`;
@@ -385,7 +392,7 @@ function renderSheet() {
     <td class="col-name">${t('guest')} <span class="rate">(${s.guest.rate})</span></td>`;
   for (let d = 1; d <= n; d++) {
     const v = (s.guest.meals || {})[d] || '';
-    html += `<td class="day-cell${isFriday(s, d) ? ' fri' : ''}${d === todayDay ? ' today-col' : ''}" data-day="${d}" data-row="guest">${v}</td>`;
+    html += `<td class="day-cell${isFriday(s, d) ? ' fri' : ''}${d === todayDay ? ' today-col' : ''}" data-day="${d}" data-row="guest"><span class="meal-count">${v}</span></td>`;
   }
   const gm = rowMeals({ meals: s.guest.meals });
   html += `<td class="num row-meals">${gm || ''}</td><td class="num row-amount">${gm ? gm * s.guest.rate : ''}</td></tr>`;
@@ -405,6 +412,7 @@ function renderSheet() {
   table.innerHTML = html;
   table.classList.toggle('readonly', !editable);
   if (editable) attachCellHandlers(table);
+  window.LunchBillAdmin?.refreshSheetChanges(s);
   scrollToToday();
 }
 
@@ -458,7 +466,7 @@ function attachCellHandlers(table) {
     }
     lastTap = { key, time: now };
     const isGuest = cell.dataset.row === 'guest';
-    const cur = Number(cell.textContent) || 0;
+    const cur = cellMealCount(cell);
     const next = isGuest ? cur + 1 : cur ? 0 : 1;
     saveCell(cell, next);
   });
@@ -478,7 +486,7 @@ function openCountModal(cell) {
   const isGuest = cell.dataset.row === 'guest';
   const row = isGuest ? null : s.rows.find((r) => r._id === cell.dataset.row);
   const name = isGuest ? t('guest') : row.name;
-  const cur = Number(cell.textContent) || 0;
+  const cur = cellMealCount(cell);
   showModal(`
     <h3>${t('dayNumber', { name: esc(name), day })}</h3>
     <div class="row"><input type="number" id="mCount" class="big-num" value="${cur}" min="0" max="20"></div>
@@ -493,6 +501,11 @@ function openCountModal(cell) {
   $('#mSave').onclick = () => save(input.value);
   $('#mClear').onclick = () => save(0);
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(input.value); });
+}
+
+function cellMealCount(cell) {
+  const row = cell.dataset.row === 'guest' ? state.sheet.guest : state.sheet.rows.find((item) => item._id === cell.dataset.row);
+  return Number(mealsOf(row)[cell.dataset.day]) || 0;
 }
 
 async function saveCell(cell, count) {
@@ -512,6 +525,7 @@ async function saveCell(cell, count) {
       if (count === 0) delete row.meals[day]; else row.meals[day] = count;
     }
     updateSheetCells(cell, isGuest);
+    window.LunchBillAdmin?.refreshSheetChanges(s);
   } catch (e) {
     toast(e.message, true);
   }
@@ -523,7 +537,7 @@ function updateSheetCells(cell, isGuest) {
   const day = Number(cell.dataset.day);
   const tr = cell.closest('tr');
   const row = isGuest ? { meals: s.guest.meals, rate: s.guest.rate } : s.rows.find((r) => r._id === cell.dataset.row);
-  cell.textContent = mealsOf(row)[day] || '';
+  cell.innerHTML = `<span class="meal-count">${mealsOf(row)[day] || ''}</span>`;
   const m = rowMeals(row);
   tr.querySelector('.row-meals').textContent = m || '';
   tr.querySelector('.row-amount').textContent = m ? m * row.rate : '';
@@ -712,6 +726,7 @@ async function renderDay() {
       const minus = item.querySelector('[data-act="minus"]');
       minus.disabled = rowId !== 'guest' && next === 0;
       if (state.sheet && state.sheet._id === s._id) renderSheetToolbar();
+      if (state.sheet && state.sheet._id === s._id) window.LunchBillAdmin?.refreshSheetChanges(s);
       let marked2 = 0;
       for (const r of s.rows) if (mealsOf(r)[day]) marked2++;
       $('#dayInfo').innerHTML = `${dayName}${dateObj.getDay() === 5 ? ' 🕌' : ''} — ${t('marked', { marked: `<b>${marked2}</b>`, total: s.rows.length })}`;

@@ -327,7 +327,45 @@ main { padding: 12px; max-width: 1400px; margin: 0 auto; }
 .audit-table td { overflow-wrap: anywhere; min-width: 100px; }
 .audit-table small { display: block; color: var(--muted); }
 .audit-table summary { cursor: pointer; color: var(--primary); }
-.audit-table pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 380px; max-height: 260px; overflow: auto; padding: 8px; background: var(--bg); font-size: 12px; }
+.audit-change-cell { min-width: 300px !important; }
+.meal-change-card { min-width: 240px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: #fff; }
+.meal-change-person { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 14px; margin-bottom: 9px; }
+.meal-change-person b { font-size: 14px; color: var(--text); }
+.meal-change-person small { color: var(--muted); font-size: 12px; }
+.meal-change-values { display: flex; align-items: center; gap: 10px; }
+.change-value { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 1px 7px; flex: 1; border-radius: 8px; padding: 7px 10px; }
+.change-value > span { grid-column: 1 / -1; font-size: 11px; font-weight: 600; }
+.change-value > strong { font-size: 22px; line-height: 1.3; }
+.change-value > small { font-size: 11px; color: inherit; }
+.change-before { background: #fff1ed; color: #9b4833; }
+.change-after { background: #e8f5ef; color: #16654a; }
+.change-arrow { font-size: 20px; color: var(--muted); }
+.change-fields { min-width: 280px; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; margin-top: 8px; }
+.change-fields-heading, .change-field-row { display: grid; grid-template-columns: minmax(80px, .8fr) minmax(90px, 1fr) minmax(90px, 1fr); gap: 0; }
+.change-fields-heading { background: var(--bg); font-size: 11px; color: var(--muted); font-weight: 600; }
+.change-fields-heading > *, .change-field-row > * { padding: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.change-field-row { border-top: 1px solid var(--border); font-size: 12px; }
+.change-field-row b { font-weight: 500; }
+.field-before { background: #fff7f4; color: #9b4833; }
+.field-after { background: #f0faf5; color: #16654a; }
+.audit-change-details > summary { padding: 4px 0; }
+#sheetMealChanges { margin-top: 18px; scroll-margin-top: 130px; }
+.sheet-changes-card .admin-heading { align-items: flex-start; }
+.sheet-changes-card .hint { margin: 3px 0 0; max-width: 680px; }
+.sheet-changes-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.admin-only-badge { color: var(--primary-dark); background: var(--primary-light); padding: 5px 9px; border-radius: 999px; font-size: 11px; white-space: nowrap; }
+.sheet-change-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, .45fr); align-items: center; gap: 18px; padding: 12px 0; border-top: 1px solid var(--border); }
+.sheet-change-record .meal-change-card { max-width: 600px; }
+.change-actor { display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; font-size: 13px; }
+.change-actor > span, .change-actor > small { color: var(--muted); font-size: 12px; }
+.grid td.day-cell.meal-edited { min-width: 55px; }
+.meal-count { display: block; min-height: 18px; padding: 2px 0; }
+.cell-editor { display: block; max-width: 68px; min-width: 48px; width: 100%; margin: 1px auto 2px; padding: 3px 4px; border: 0; border-radius: 4px; background: #e6f2ef; color: #16654a; font-size: 9px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.cell-editor:hover, .cell-editor:focus-visible { background: #cce6db; text-decoration: underline; }
+.modal.meal-history-modal { max-width: 620px; }
+.cell-history-list { display: grid; gap: 12px; }
+.cell-history-item { padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.cell-history-item .change-actor { margin-top: 8px; }
 .audit-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 14px; }
 
 /* ---------- mobile ---------- */
@@ -341,6 +379,8 @@ main { padding: 12px; max-width: 1400px; margin: 0 auto; }
   .topbar-title small { display: none; }
   .topbar-actions { gap: 4px; }
   .signed-in-user { max-width: 80px; font-size: 10px; }
+  .sheet-changes-card .admin-heading { flex-direction: column; }
+  .sheet-change-item { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .topbar-actions .btn { padding: 7px 8px; font-size: 12px; }
   .language-switch { padding: 7px 4px; font-size: 12px; }
   .tabs { top: 50px; }

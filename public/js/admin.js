@@ -15,7 +15,7 @@
     currentUser = user;
     const tabs = [];
     if (user.role === 'admin') tabs.push(['users', 'tabUsers']);
-    if (can('audit.view')) tabs.push(['audit', 'tabAudit']);
+    if (user.role === 'admin') tabs.push(['audit', 'tabAudit']);
     for (const [key, label] of tabs) {
       const button = document.createElement('button');
       button.className = 'tab'; button.dataset.tab = key; button.dataset.i18n = label; button.textContent = t(label);
@@ -37,7 +37,7 @@
           ${users.map((user) => `<div class="account-item" data-user-id="${user._id}"><div><b>${esc(user.name)}</b><small>${esc(user.username)} · ${esc(roleLabel(roles.find((r) => r.key === user.role) || { name: user.role }))} · ${t(user.active ? 'active' : 'inactive')}</small></div>
             <div class="actions"><button class="btn btn-sm" data-user-act="edit">${t('edit')}</button><button class="btn btn-sm btn-danger" data-user-act="delete">${t('delete')}</button></div></div>`).join('') || `<p class="hint">${t('noUsers')}</p>`}</div>
         <div class="card"><div class="admin-heading"><h3>${t('roles')}</h3><button class="btn btn-primary" id="addRoleBtn">＋ ${t('addRole')}</button></div>
-          ${roles.map((role) => `<div class="account-item" data-role-key="${role.key}"><div><b>${esc(roleLabel(role))}</b><small>${role.builtin ? t('builtInRole') + ' · ' : ''}${role.permissions.map((p) => t(permissionLabels[p])).join(' · ') || t('roleViewer')}</small></div>
+          ${roles.map((role) => `<div class="account-item" data-role-key="${role.key}"><div><b>${esc(roleLabel(role))}</b><small>${role.builtin ? t('builtInRole') + ' · ' : ''}${role.permissions.filter((p) => p !== 'audit.view' || role.key === 'admin').map((p) => t(permissionLabels[p])).join(' · ') || t('roleViewer')}</small></div>
             ${role.builtin ? '' : `<div class="actions"><button class="btn btn-sm" data-role-act="edit">${t('edit')}</button><button class="btn btn-sm btn-danger" data-role-act="delete">${t('delete')}</button></div>`}</div>`).join('')}</div></div>`;
       $('#addUserBtn').onclick = () => editUser();
       $('#addRoleBtn').onclick = () => editRole();
@@ -112,7 +112,7 @@
   }
   let reportRequest = 0;
   async function renderAudit() {
-    if (!can('audit.view')) return;
+    if (currentUser?.role !== 'admin') return;
     const request = ++reportRequest;
     try {
       const result = await api('/audit-logs?' + new URLSearchParams({ ...filters, page: reportPage }));
@@ -129,7 +129,7 @@
         <div class="card"><div class="audit-table-wrap"><table class="audit-table"><thead><tr>${['time', 'actor', 'action', 'entity', 'target', 'changes'].map((key) => `<th>${t(key)}</th>`).join('')}</tr></thead><tbody>
           ${result.logs.map((log) => `<tr><td>${timeFormat.format(new Date(log.createdAt))}</td><td>${esc(log.actor?.name || log.actor?.username || '')}<small>${esc(log.actor?.username || '')} · ${esc(log.actor?.role || '')}</small></td>
             <td>${esc(actions[log.action] ? t(actions[log.action]) : log.action)}</td><td>${esc(entities[log.entity] ? t(entities[log.entity]) : log.entity)}</td><td>${esc(log.label || log.entityId || '')}</td>
-            <td>${log.before != null || log.after != null ? `<details><summary>${t('changes')}</summary><b>${t('before')}</b><pre>${esc(JSON.stringify(log.before ?? null, null, 2))}</pre><b>${t('after')}</b><pre>${esc(JSON.stringify(log.after ?? null, null, 2))}</pre></details>` : '—'}</td></tr>`).join('') || `<tr><td colspan="6">${t('noLogs')}</td></tr>`}
+            <td class="audit-change-cell">${window.LunchBillAudit.renderChanges(log)}</td></tr>`).join('') || `<tr><td colspan="6">${t('noLogs')}</td></tr>`}
         </tbody></table></div><div class="audit-pagination"><button class="btn btn-sm" id="auditPrev" ${result.page <= 1 ? 'disabled' : ''}>${t('previous')}</button><span>${t('auditPage', { page: result.page, pages: Math.max(1, result.pages), total: result.total })}</span><button class="btn btn-sm" id="auditNext" ${result.page >= result.pages ? 'disabled' : ''}>${t('next')}</button></div></div>`;
       $('#auditFilters').onsubmit = (event) => {
         event.preventDefault();
@@ -149,5 +149,83 @@
     if (activeTab === 'users') renderUsers();
     if (activeTab === 'audit') renderAudit();
   });
-  window.LunchBillAdmin = { init, renderUsers, renderAudit };
+  let sheetRequest = 0, sheetPage = 1, sheetLogId = null, sheetLogs = [];
+  const dhakaTime = (value) => new Intl.DateTimeFormat(getLanguage() === 'bn' ? 'bn-BD' : 'en-GB', {
+    timeZone: 'Asia/Dhaka', dateStyle: 'medium', timeStyle: 'short',
+  }).format(new Date(value));
+  function changeRowId(sheet, change) {
+    return change.rowId || sheet.rows.find((row) => row.name === change.name)?._id;
+  }
+  function openCellHistory(sheet, rowId, day) {
+    const matches = sheetLogs.flatMap((log) => window.LunchBillAudit.mealChanges(log)
+      .filter((change) => String(changeRowId(sheet, change)) === rowId && change.day === day).map((change) => ({ log, change })));
+    showModal(`<h3>${t('cellHistory')}</h3><div class="cell-history-list">${matches.map(({ log, change }) =>
+      `<article class="cell-history-item">${window.LunchBillAudit.renderMealChange(log, change)}<div class="change-actor"><b>${esc(log.actor?.name || log.actor?.username || '')}</b><span>${t('changedBy')} · ${esc(dhakaTime(log.createdAt))}</span></div></article>`).join('') || `<p class="hint">${t('noMealChanges')}</p>`}</div>
+      <div class="modal-actions"><button class="btn" onclick="closeModal()">${t('close')}</button></div>`);
+    $('#modal').classList.add('meal-history-modal');
+  }
+  function annotateSheet(sheet) {
+    const table = $('#sheetTable');
+    table.querySelectorAll('.cell-editor').forEach((badge) => badge.remove());
+    table.querySelectorAll('.meal-edited').forEach((cell) => cell.classList.remove('meal-edited'));
+    const latest = new Map();
+    const cells = new Map([...table.querySelectorAll('.day-cell')].map((cell) => [`${cell.dataset.row}:${cell.dataset.day}`, cell]));
+    for (const log of sheetLogs) {
+      for (const change of window.LunchBillAudit.mealChanges(log)) {
+        const rowId = changeRowId(sheet, change);
+        if (!rowId || change.before === change.after) continue;
+        const key = `${rowId}:${change.day}`;
+        if (!latest.has(key)) latest.set(key, { log, change, rowId });
+      }
+    }
+    for (const { log, change, rowId } of latest.values()) {
+      const cell = cells.get(`${rowId}:${change.day}`);
+      if (!cell) continue;
+      const actor = log.actor?.name || log.actor?.username || '';
+      const badge = document.createElement('button');
+      badge.type = 'button'; badge.className = 'cell-editor'; badge.textContent = actor;
+      badge.title = `${t('changedBy')}: ${actor} · ${change.before} → ${change.after} · ${dhakaTime(log.createdAt)}`;
+      badge.setAttribute('aria-label', `${t('cellHistory')}: ${change.name}, ${change.day}, ${actor}`);
+      badge.onpointerdown = (event) => event.stopPropagation();
+      badge.onclick = (event) => { event.stopPropagation(); openCellHistory(sheet, String(rowId), change.day); };
+      cell.classList.add('meal-edited'); cell.appendChild(badge);
+    }
+  }
+  function renderSheetChanges(sheet) {
+    const panel = $('#sheetMealChanges');
+    const pageSize = 8, pages = Math.max(1, Math.ceil(sheetLogs.length / pageSize));
+    sheetPage = Math.min(sheetPage, pages);
+    const visible = sheetLogs.slice((sheetPage - 1) * pageSize, sheetPage * pageSize);
+    panel.innerHTML = `<div class="card sheet-changes-card"><div class="admin-heading"><div><h3>${t('sheetMealChanges')}</h3><p class="hint">${t('sheetChangesHelp')}</p></div><div class="sheet-changes-actions"><span class="admin-only-badge">${t('adminOnlyLabel')}</span><button class="btn btn-sm" id="refreshMealChanges">↻ ${t('refreshLabel')}</button></div></div>
+      <div class="sheet-change-list">${visible.map((log) => `<article class="sheet-change-item"><div class="sheet-change-record">${window.LunchBillAudit.renderChanges(log)}</div><div class="change-actor"><span>${t('changedBy')}</span><b>${esc(log.actor?.name || log.actor?.username || '')}</b><small>${esc(log.actor?.username || '')} · ${esc(dhakaTime(log.createdAt))}</small></div></article>`).join('') || `<p class="hint">${t('noMealChanges')}</p>`}</div>
+      <div class="audit-pagination"><button class="btn btn-sm" id="sheetChangesPrev" ${sheetPage <= 1 ? 'disabled' : ''}>${t('previous')}</button><span>${t('auditPage', { page: sheetPage, pages, total: sheetLogs.length })}</span><button class="btn btn-sm" id="sheetChangesNext" ${sheetPage >= pages ? 'disabled' : ''}>${t('next')}</button></div></div>`;
+    $('#sheetChangesPrev').onclick = () => { sheetPage--; renderSheetChanges(sheet); };
+    $('#sheetChangesNext').onclick = () => { sheetPage++; renderSheetChanges(sheet); };
+    $('#refreshMealChanges').onclick = async (event) => {
+      const button = event.currentTarget; button.disabled = true;
+      try {
+        const updated = await api(`/months/${sheet._id}`);
+        if (state.sheet?._id !== sheet._id) return;
+        state.sheet = updated; renderSheet();
+      } catch (error) { button.disabled = false; toast(error.message, true); }
+    };
+  }
+  async function refreshSheetChanges(sheet) {
+    const request = ++sheetRequest;
+    const panel = $('#sheetMealChanges');
+    if (!panel) return;
+    panel.hidden = currentUser?.role !== 'admin' || !sheet;
+    if (panel.hidden) { panel.innerHTML = ''; return; }
+    if (sheetLogId !== sheet._id) { sheetPage = 1; sheetLogs = []; panel.innerHTML = ''; }
+    sheetLogId = sheet._id;
+    try {
+      const result = await api(`/months/${sheet._id}/meal-changes`);
+      if (request !== sheetRequest || state.sheet?._id !== sheet._id) return;
+      sheetLogs = result.logs; annotateSheet(sheet); renderSheetChanges(sheet);
+    } catch (error) {
+      if (request !== sheetRequest) return;
+      panel.innerHTML = `<p class="hint">${esc(error.message)}</p>`;
+    }
+  }
+  window.LunchBillAdmin = { init, renderUsers, renderAudit, refreshSheetChanges };
 })();

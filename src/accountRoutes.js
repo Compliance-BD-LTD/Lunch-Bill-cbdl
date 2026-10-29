@@ -3,7 +3,7 @@ const { User, Role, AuditLog } = require('./models');
 const { createRouter } = require('./router');
 const { audit, snapshot } = require('./audit');
 const { PERMISSIONS, BUILTIN_ROLES, hashPassword, verifyPassword, publicUser, getRole,
-  requireAuth, requirePermission, requireAdmin } = require('./auth');
+  requireAuth, requireAdmin } = require('./auth');
 
 const router = createRouter();
 const attempts = new Map();
@@ -58,7 +58,7 @@ router.post('/logout', async (req, res) => {
   res.json({ ok: true });
 });
 
-router.get('/audit-logs', requirePermission('audit.view'), async (req, res) => {
+router.get('/audit-logs', requireAdmin, async (req, res) => {
   const filter = {};
   for (const field of ['action', 'entity']) if (typeof req.query[field] === 'string' && req.query[field]) filter[field] = req.query[field];
   if (typeof req.query.username === 'string' && req.query.username.trim()) filter['actor.username'] = req.query.username.trim();
@@ -86,7 +86,7 @@ router.get('/audit-logs', requirePermission('audit.view'), async (req, res) => {
 
 router.use('/users', requireAdmin);
 router.use('/roles', requireAdmin);
-router.get('/roles', async (req, res) => res.json({ roles: [...BUILTIN_ROLES, ...await Role.find().sort({ name: 1 }).lean()], permissions: PERMISSIONS }));
+router.get('/roles', async (req, res) => res.json({ roles: [...BUILTIN_ROLES, ...await Role.find().sort({ name: 1 }).lean()], permissions: PERMISSIONS.filter((key) => key !== 'audit.view') }));
 
 function roleInput(body) {
   if (typeof body?.name !== 'string' || !body.name.trim()) return null;

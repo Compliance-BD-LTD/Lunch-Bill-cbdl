@@ -106,6 +106,29 @@ test('role access, account lifecycle, session cookies and audit reports', async 
       assert.equal(bazar[2].after, null);
       const guest = await AuditLog.findOne({ entity: 'guest' }).lean();
       assert.equal(guest.after.meals['2'], 2);
+      assert.equal(meals[0].context.rowId, sheet.rows[0]._id);
+      assert.equal(meals[0].context.month, 10);
+      assert.equal(meals[0].context.day, 2);
+    });
+
+    await t.test('sheet meal history is admin-only, including for a custom role with legacy audit permission', async () => {
+      await request(staff, `/months/${sheet._id}/meal-changes`, 'GET', undefined, 403);
+      await request(viewer, `/months/${sheet._id}/meal-changes`, 'GET', undefined, 403);
+      await request(client(), `/months/${sheet._id}/meal-changes`, 'GET', undefined, 401);
+      const legacy = await AuditLog.create({ entity: 'meal', entityId: sheet._id, action: 'update', label: 'October 2026 / Test employee / 3',
+        actor: { name: 'Former staff', username: 'former-staff', role: 'staff' }, before: { name: 'Test employee', day: 3, count: 1 }, after: { name: 'Test employee', day: 3, count: 2 } });
+      const report = (await request(admin, `/months/${sheet._id}/meal-changes`)).data;
+      assert.equal(report.logs.length, 5);
+      assert.equal(report.sheetId, sheet._id);
+      assert.ok(report.logs.some((log) => log._id === String(legacy._id)));
+      assert.ok(report.logs.every((log) => log.entityId === sheet._id));
+      const role = await Role.create({ key: 'legacy-auditor', name: 'Legacy auditor', permissions: ['audit.view'] });
+      await request(admin, '/users/' + viewerUser._id, 'PUT', { ...viewerUser, role: role.key });
+      await request(viewer, '/audit-logs', 'GET', undefined, 403);
+      await request(viewer, `/months/${sheet._id}/meal-changes`, 'GET', undefined, 403);
+      await request(admin, '/users/' + viewerUser._id, 'PUT', viewerUser);
+      await role.deleteOne();
+      await legacy.deleteOne();
     });
 
     await t.test('role changes take effect immediately and assigned custom roles cannot be deleted', async () => {

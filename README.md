@@ -63,6 +63,8 @@ Get-NetTCPConnection -LocalPort 3000 -State Listen | ForEach-Object { Stop-Proce
 - Add custom roles by choosing permissions. Built-in roles are fixed; custom roles can be edited or deleted after their assigned users are moved to another role.
 - Edit users to reset passwords, change roles or disable access. Disabling, deleting or resetting a password invalidates existing sessions; role permission changes apply to the next request.
 - **Log Report** shows activity recorded after this update, including automatic month changes and emails under the system actor. Filter by username, record type, action or date, and expand **Changes** for the saved before/after values. Passwords and password hashes are never included.
+- Log reports and sheet meal history are **admin-only**, including when an older custom role contains the former audit permission. Meal changes show readable before/after counts, the employee and meal date. Other records show changed fields instead of raw JSON.
+- On the **Sheet**, the name under a meal count identifies the latest editor. Click that name for the cell's history. **Meal activity** below the sheet lists changes and staff names; **Refresh** reloads staff changes and current meal counts. Older logs remain visible, and new entries keep row IDs so attribution survives employee renames.
 - **Remember me** keeps the login for 30 days. Leaving it unchecked uses a browser-session cookie. Passwords are never saved in browser storage by the app.
 - Run `npm test` for integration checks against a temporary MongoDB instance. Tests never connect to the configured production database.
 

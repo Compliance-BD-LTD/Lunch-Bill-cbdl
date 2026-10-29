@@ -9,7 +9,7 @@ async function audit(req, action, entity, target, before, after) {
   await AuditLog.create({
     actor: { id: user._id ? String(user._id) : undefined, username: user.username, name: user.name, role: user.role },
     action, entity, entityId: target?.id ? String(target.id) : undefined,
-    label: target?.label || '', before: snapshot(before), after: snapshot(after),
+    label: target?.label || '', context: target?.context, before: snapshot(before), after: snapshot(after),
   });
 }
 

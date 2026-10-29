@@ -7,7 +7,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "seed": "node scripts/seed-employees.js",
-    "test": "node --test tests/access.test.js"
+    "test": "node --test tests/access.test.js tests/audit-view.test.js"
   },
   "dependencies": {
     "connect-mongo": "^5.1.0",

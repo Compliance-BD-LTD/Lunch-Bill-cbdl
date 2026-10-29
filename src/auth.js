@@ -57,7 +57,7 @@ function requirePermission(...permissions) {
 
 function requireAdmin(req, res, next) {
   if (req.user.role === 'admin') return next();
-  res.status(403).json({ error: 'Only admins can manage users and roles.' });
+  res.status(403).json({ error: 'Only admins can access this section.' });
 }
 
 module.exports = { PERMISSIONS, BUILTIN_ROLES, hashPassword, verifyPassword, publicUser, getRole, requireAuth, requirePermission, requireAdmin };
