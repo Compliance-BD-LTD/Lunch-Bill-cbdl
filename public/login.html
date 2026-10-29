@@ -25,13 +25,18 @@
         <input type="text" id="username" autocomplete="username" required autofocus>
       </label>
       <label><span data-i18n="password">পাসওয়ার্ড</span>
-        <input type="password" id="password" autocomplete="current-password" required>
+        <span class="password-field">
+          <input type="password" id="password" autocomplete="current-password" required>
+          <button type="button" class="password-toggle" data-toggle-password="password" aria-pressed="false" data-i18n-aria-label="showPassword"></button>
+        </span>
       </label>
+      <label class="remember-label"><input type="checkbox" id="rememberMe"> <span data-i18n="rememberMe">Remember me (30 days)</span></label>
       <button type="submit" class="btn btn-primary btn-block" id="loginBtn" data-i18n="login">প্রবেশ করুন</button>
       <p id="loginError" class="login-error" hidden></p>
     </form>
   </div>
   <script src="/js/i18n.js"></script>
+  <script src="/js/password.js"></script>
   <script>
     const { t, translateError } = window.LunchBillI18n;
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
@@ -46,6 +51,7 @@
           body: JSON.stringify({
             username: document.getElementById('username').value.trim(),
             password: document.getElementById('password').value,
+            rememberMe: document.getElementById('rememberMe').checked,
           }),
         });
         const data = await res.json();

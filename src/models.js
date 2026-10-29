@@ -1,5 +1,32 @@
 const mongoose = require('mongoose');
 
+const userSchema = new mongoose.Schema({
+  name: { type: String, required: true, trim: true },
+  username: { type: String, required: true, trim: true, unique: true },
+  passwordHash: { type: String, required: true, select: false },
+  role: { type: String, required: true, default: 'staff' },
+  active: { type: Boolean, default: true },
+  sessionVersion: { type: Number, default: 0 },
+}, { timestamps: true });
+
+const roleSchema = new mongoose.Schema({
+  key: { type: String, required: true, unique: true },
+  name: { type: String, required: true, trim: true },
+  permissions: { type: [String], default: [] },
+}, { timestamps: true });
+
+const auditLogSchema = new mongoose.Schema({
+  actor: { id: String, username: String, name: String, role: String },
+  action: { type: String, required: true },
+  entity: { type: String, required: true },
+  entityId: String,
+  label: String,
+  before: mongoose.Schema.Types.Mixed,
+  after: mongoose.Schema.Types.Mixed,
+}, { timestamps: { createdAt: true, updatedAt: false } });
+auditLogSchema.index({ createdAt: -1, _id: -1 });
+auditLogSchema.index({ 'actor.username': 1, createdAt: -1 });
+
 const employeeSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -90,6 +117,9 @@ function bazarTotal(sheet) {
 }
 
 module.exports = {
+  User: mongoose.model('User', userSchema),
+  Role: mongoose.model('Role', roleSchema),
+  AuditLog: mongoose.model('AuditLog', auditLogSchema),
   Employee: mongoose.model('Employee', employeeSchema),
   MonthSheet: mongoose.model('MonthSheet', monthSheetSchema),
   rowTotals,

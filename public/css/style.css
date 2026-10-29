@@ -16,6 +16,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; padding: 0; }
 body {
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -298,6 +299,37 @@ main { padding: 12px; max-width: 1400px; margin: 0 auto; }
 .login-error { color: var(--danger); font-size: 13px; text-align: center; margin-top: 10px; }
 .login-language { position: fixed; top: 16px; right: 16px; border-color: var(--border); z-index: 2; }
 
+.password-field { display: flex; position: relative; width: 100%; }
+.password-field input { width: 100%; padding-right: 46px; min-width: 0; }
+.password-toggle { position: absolute; top: 4px; right: 2px; bottom: 1px; width: 42px; border: 0; background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center; border-radius: 7px; }
+.password-toggle svg { width: 22px; height: 22px; }
+.password-toggle:focus-visible { outline: 2px solid var(--primary); }
+.login-card .remember-label { display: flex; align-items: center; gap: 8px; margin: 4px 0 16px; }
+.login-card .remember-label input { width: auto; margin: 0; accent-color: var(--primary); }
+.signed-in-user { font-size: 12px; max-width: 180px; overflow-wrap: anywhere; }
+.admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.admin-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+.account-item { border-top: 1px solid var(--border); padding: 12px 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; overflow-wrap: anywhere; }
+.account-item .actions { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+.account-item small { color: var(--muted); display: block; margin-top: 4px; }
+.account-form label { display: block; margin: 12px 0; font-size: 14px; }
+.account-form label > input:not([type="checkbox"]), .account-form select { display: block; width: 100%; margin-top: 5px; }
+.account-form input[type="checkbox"] { flex: none; accent-color: var(--primary); }
+.permission-options { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+.permission-options label { display: flex; align-items: center; gap: 8px; }
+.audit-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.audit-filters label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; flex: 1; min-width: 140px; }
+.audit-filters input, .audit-filters select { width: 100%; padding: 9px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+.audit-table-wrap { overflow-x: auto; }
+.audit-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.audit-table th, .audit-table td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.audit-table th { background: var(--primary-light); white-space: nowrap; }
+.audit-table td { overflow-wrap: anywhere; min-width: 100px; }
+.audit-table small { display: block; color: var(--muted); }
+.audit-table summary { cursor: pointer; color: var(--primary); }
+.audit-table pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 380px; max-height: 260px; overflow: auto; padding: 8px; background: var(--bg); font-size: 12px; }
+.audit-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+
 /* ---------- mobile ---------- */
 @media (max-width: 640px) {
   body { font-size: 14px; }
@@ -308,6 +340,7 @@ main { padding: 12px; max-width: 1400px; margin: 0 auto; }
   .topbar-title { gap: 6px; }
   .topbar-title small { display: none; }
   .topbar-actions { gap: 4px; }
+  .signed-in-user { max-width: 80px; font-size: 10px; }
   .topbar-actions .btn { padding: 7px 8px; font-size: 12px; }
   .language-switch { padding: 7px 4px; font-size: 12px; }
   .tabs { top: 50px; }

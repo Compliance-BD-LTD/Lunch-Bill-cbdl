@@ -11,7 +11,9 @@ Mobile-friendly web app to track office workers' daily lunch meals, exactly like
 - **Close month → start fresh** — closing makes the sheet read-only; then start the next month with one click. Old months stay in **History** forever.
 - **PDF** — one click generates the signed landscape sheet (same layout as the Excel template, with signature blocks).
 - **Email** — one click sends every worker their own bill (dates, meals, total) to their email address.
-- **Login protected** — internal use, single admin account.
+- **Role-based login** — existing admin plus manually created users, built-in Admin / Staff / Viewer roles and custom roles with selectable permissions.
+- **Activity reports** — who created, edited, cleared or removed data, with before/after details, username/action/date filters and Dhaka timestamps.
+- **Login options** — password visibility toggle and optional 30-day Remember me.
 
 ## Setup (first time)
 
@@ -52,6 +54,17 @@ Get-NetTCPConnection -LocalPort 3000 -State Listen | ForEach-Object { Stop-Proce
 - Add / edit / deactivate in the **Employees** tab. Add each person's **email address** there so they receive their bill.
 - Deactivated workers stay in old sheets but are excluded from new months.
 - Someone joined mid-month? Add them, then press **"Add new employees to current sheet"**.
+
+## Users, roles and activity reports
+
+- Log in using the existing `.env` admin credentials, then open **Users & Roles**. No additional accounts are created automatically.
+- Create each person's login with their name, username, password and role. Any non-empty password is accepted, with no length or complexity rules; passwords are stored as salted scrypt hashes.
+- **Staff** can enter, edit and clear meals and add/edit/delete bazar entries. **Viewer** has read-only access. **Admin** can manage everything, including users and roles.
+- Add custom roles by choosing permissions. Built-in roles are fixed; custom roles can be edited or deleted after their assigned users are moved to another role.
+- Edit users to reset passwords, change roles or disable access. Disabling, deleting or resetting a password invalidates existing sessions; role permission changes apply to the next request.
+- **Log Report** shows activity recorded after this update, including automatic month changes and emails under the system actor. Filter by username, record type, action or date, and expand **Changes** for the saved before/after values. Passwords and password hashes are never included.
+- **Remember me** keeps the login for 30 days. Leaving it unchecked uses a browser-session cookie. Passwords are never saved in browser storage by the app.
+- Run `npm test` for integration checks against a temporary MongoDB instance. Tests never connect to the configured production database.
 
 ## Notes
 

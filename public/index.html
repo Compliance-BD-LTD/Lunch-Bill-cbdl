@@ -23,6 +23,7 @@
       </div>
     </div>
     <div class="topbar-actions">
+      <span id="signedInUser" class="signed-in-user"></span>
       <select class="language-switch" aria-label="ভাষা">
         <option value="bn">বাংলা</option>
         <option value="en">English</option>
@@ -72,7 +73,7 @@
 
     <!-- ============ EMPLOYEES TAB ============ -->
     <section id="tab-employees" class="tab-panel">
-      <div class="card">
+      <div class="card" data-permission="employees.manage">
         <h3 data-i18n="addEmployee">নতুন কর্মী যোগ করুন</h3>
         <form id="empForm" class="emp-form">
           <input type="text" id="empName" placeholder="নাম" data-i18n-placeholder="name" required>
@@ -108,5 +109,7 @@
 
   <script src="/js/i18n.js"></script>
   <script src="/js/app.js"></script>
+  <script src="/js/password.js"></script>
+  <script src="/js/admin.js"></script>
 </body>
 </html>

@@ -8,9 +8,7 @@ const { connectDB } = require('./src/db');
 const { router } = require('./src/routes');
 const { startAutoEmail } = require('./src/autoEmail');
 
-async function main() {
-  await connectDB();
-
+function createApp() {
   const app = express();
   app.use(express.json());
 
@@ -20,7 +18,7 @@ async function main() {
       resave: false,
       saveUninitialized: false,
       store: MongoStore.create({ client: mongoose.connection.getClient() }),
-      cookie: { maxAge: 1000 * 60 * 60 * 24 * 30, httpOnly: true, sameSite: 'lax' },
+      cookie: { httpOnly: true, sameSite: 'lax' },
     })
   );
 
@@ -34,16 +32,26 @@ async function main() {
 
   // JSON error handler
   app.use((err, req, res, next) => {
-    console.error(err);
-    res.status(500).json({ error: err.message || 'Server error' });
+    const status = err.code === 11000 ? 409 : ['ValidationError', 'CastError'].includes(err.name) ? 400 : 500;
+    if (status === 500) console.error(err);
+    res.status(status).json({ error: err.code === 11000 ? 'This username already exists.' : status === 400 ? 'Invalid input. Check the entered values.' : 'Server error. Please try again.' });
   });
+
+  return app;
+}
+
+async function main() {
+  await connectDB();
+  const app = createApp();
 
   const port = Number(process.env.PORT) || 3000;
   app.listen(port, () => console.log(`Lunch Bill app running at http://localhost:${port}`));
   startAutoEmail();
 }
 
-main().catch((err) => {
+if (require.main === module) main().catch((err) => {
   console.error('Failed to start:', err.message);
   process.exit(1);
 });
+
+module.exports = { createApp };

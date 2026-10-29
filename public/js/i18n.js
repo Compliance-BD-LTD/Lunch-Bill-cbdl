@@ -67,6 +67,51 @@
     }
   };
 
+  Object.assign(translations.en, {
+    rememberMe: 'Remember me (30 days)', showPassword: 'Show password', hidePassword: 'Hide password',
+    tabUsers: 'Users & Roles', tabAudit: 'Log Report', users: 'Users', roles: 'Roles', addUser: 'Add User', addRole: 'Add Role',
+    editUser: 'Edit User', editRole: 'Edit Role', role: 'Role', roleName: 'Role name', permissions: 'Permissions',
+    roleAdmin: 'Admin', roleStaff: 'Staff', roleViewer: 'Viewer', active: 'Active', builtInRole: 'Built-in role',
+    noUsers: 'No users have been created yet.', usersHelp: 'Create a separate login for each person. Staff can enter meals and bazar. Viewers can only view reports.',
+    passwordHelp: 'Any non-empty password is accepted, including simple passwords.', passwordOptional: 'New password (leave blank to keep the current password)',
+    saved: 'Saved.', removed: 'Removed.', deleteUserConfirm: 'Delete user {name}? They will no longer be able to log in.',
+    deleteRoleConfirm: 'Delete role {name}?', permissionMeals: 'Enter / edit / clear meals', permissionBazar: 'Add / edit / delete bazar',
+    permissionEmployees: 'Manage employees', permissionMonths: 'Create / close / reopen months and change guest rate',
+    permissionEmails: 'Send bill emails', permissionAudit: 'View activity log reports', all: 'All', filter: 'Filter', reset: 'Reset',
+    actor: 'User', action: 'Action', entity: 'Record type', target: 'Record', time: 'Time (Dhaka)', changes: 'Changes',
+    fromDate: 'From date', toDate: 'To date', before: 'Before', after: 'After', noLogs: 'No activity matches these filters.',
+    auditPage: 'Page {page} of {pages} · {total} records', previous: 'Previous', next: 'Next',
+    actionCreate: 'Created / entered', actionUpdate: 'Edited', actionDelete: 'Removed / cleared', actionClose: 'Closed',
+    actionReopen: 'Reopened', actionLogin: 'Logged in', actionLogout: 'Logged out', actionSendEmails: 'Sent emails',
+    entityEmployee: 'Employee', entityMonth: 'Month sheet', entityMeal: 'Meal', entityGuest: 'Guest meals / rate',
+    entityBazar: 'Bazar', entityRow: 'Sheet row', entityUser: 'User account', entityRole: 'Role', entitySession: 'Login session',
+    auditHelp: 'Activity is recorded from this update onward. Dates and times use Dhaka time.',
+    permissionDenied: 'You do not have permission for this action.', adminOnly: 'Only admins can manage users and roles.',
+    loginThrottled: 'Too many login attempts. Try again in a minute.',
+  });
+  Object.assign(translations.bn, {
+    rememberMe: 'আমাকে মনে রাখুন (৩০ দিন)', showPassword: 'পাসওয়ার্ড দেখুন', hidePassword: 'পাসওয়ার্ড লুকান',
+    tabUsers: 'ইউজার ও রোল', tabAudit: 'লগ রিপোর্ট', users: 'ইউজার তালিকা', roles: 'রোল তালিকা', addUser: 'নতুন ইউজার', addRole: 'নতুন রোল',
+    editUser: 'ইউজার সম্পাদনা', editRole: 'রোল সম্পাদনা', role: 'রোল', roleName: 'রোলের নাম', permissions: 'অনুমতি',
+    roleAdmin: 'অ্যাডমিন', roleStaff: 'স্টাফ', roleViewer: 'দর্শক', active: 'সক্রিয়', builtInRole: 'সিস্টেম রোল',
+    noUsers: 'এখনো কোনো ইউজার তৈরি করা হয়নি।', usersHelp: 'প্রত্যেকের জন্য আলাদা লগইন তৈরি করুন। স্টাফ খাবার ও বাজারের এন্ট্রি দিতে পারবেন। দর্শক শুধু হিসাব দেখতে পারবেন।',
+    passwordHelp: 'সহজ পাসওয়ার্ডসহ যেকোনো পাসওয়ার্ড দেওয়া যাবে। শুধু খালি রাখা যাবে না।', passwordOptional: 'নতুন পাসওয়ার্ড (আগেরটি রাখতে খালি রাখুন)',
+    saved: 'সংরক্ষণ হয়েছে।', removed: 'মুছে ফেলা হয়েছে।', deleteUserConfirm: '{name} ইউজারকে মুছে ফেলবেন? তিনি আর লগইন করতে পারবেন না।',
+    deleteRoleConfirm: '{name} রোলটি মুছে ফেলবেন?', permissionMeals: 'খাবার এন্ট্রি / সম্পাদনা / মুছে ফেলা', permissionBazar: 'বাজার যোগ / সম্পাদনা / মুছে ফেলা',
+    permissionEmployees: 'কর্মী তালিকা পরিচালনা', permissionMonths: 'মাস তৈরি / বন্ধ / চালু এবং অতিথির খাবারের মূল্য পরিবর্তন',
+    permissionEmails: 'বিলের ইমেইল পাঠানো', permissionAudit: 'লগ রিপোর্ট দেখা', all: 'সব', filter: 'ফিল্টার করুন', reset: 'রিসেট',
+    actor: 'ব্যবহারকারী', action: 'কাজ', entity: 'তথ্যের ধরন', target: 'কোন তথ্য', time: 'সময় (ঢাকা)', changes: 'পরিবর্তন',
+    fromDate: 'শুরুর তারিখ', toDate: 'শেষের তারিখ', before: 'আগের তথ্য', after: 'পরের তথ্য', noLogs: 'এই ফিল্টারে কোনো কাজের রেকর্ড নেই।',
+    auditPage: '{pages} পৃষ্ঠার মধ্যে {page} · মোট {total} রেকর্ড', previous: 'আগের পৃষ্ঠা', next: 'পরের পৃষ্ঠা',
+    actionCreate: 'তৈরি / এন্ট্রি', actionUpdate: 'সম্পাদনা', actionDelete: 'মুছে ফেলা', actionClose: 'বন্ধ করা',
+    actionReopen: 'আবার চালু', actionLogin: 'লগইন', actionLogout: 'লগআউট', actionSendEmails: 'ইমেইল পাঠানো',
+    entityEmployee: 'কর্মী', entityMonth: 'মাসের হিসাব', entityMeal: 'খাবার', entityGuest: 'অতিথির খাবার / মূল্য',
+    entityBazar: 'বাজার', entityRow: 'হিসাবের সারি', entityUser: 'ইউজার অ্যাকাউন্ট', entityRole: 'রোল', entitySession: 'লগইন সেশন',
+    auditHelp: 'এই আপডেটের পর থেকে কাজের রেকর্ড সংরক্ষিত হবে। তারিখ ও সময় ঢাকার সময় অনুযায়ী দেখানো হচ্ছে।',
+    permissionDenied: 'এই কাজ করার অনুমতি আপনার নেই।', adminOnly: 'শুধু অ্যাডমিন ইউজার ও রোল পরিচালনা করতে পারবেন।',
+    loginThrottled: 'অনেকবার লগইন চেষ্টা হয়েছে। এক মিনিট পর আবার চেষ্টা করুন।',
+  });
+
   let savedLanguage = null;
   try { savedLanguage = localStorage.getItem('lunchBillLanguage'); } catch (_) { /* storage unavailable */ }
   let language = savedLanguage === 'en' ? 'en' : 'bn';
@@ -104,6 +149,8 @@
 
   function translateError(message) {
     const exact = {
+      'You do not have permission for this action.': 'permissionDenied', 'Only admins can manage users and roles.': 'adminOnly',
+      'Too many login attempts. Try again in a minute.': 'loginThrottled',
       'Not logged in': 'notLoggedIn', 'Wrong username or password': 'wrongLogin', 'Login failed': 'loginFailed', 'Request failed': 'requestFailed',
       'Name is required': 'nameRequired', 'Employee not found': 'employeeNotFound', 'Invalid year/month': 'invalidMonth',
       'No active employees. Add employees first (or run the seed).': 'noActiveEmployees', 'Sheet not found': 'sheetNotFound',

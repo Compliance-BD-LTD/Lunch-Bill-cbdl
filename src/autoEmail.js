@@ -1,5 +1,6 @@
 const { Employee, MonthSheet } = require('./models');
 const { sendMonthEmails } = require('./mailer');
+const { audit } = require('./audit');
 
 const CHECK_EVERY_MS = 5 * 60 * 1000; // 5 minutes
 
@@ -26,6 +27,8 @@ function startMonthlyAutomation() {
     sheet.autoEmailedAt = new Date();
     sheet.emailsSentAt = new Date();
     await sheet.save();
+    await audit(null, 'send-emails', 'month', { id: sheet._id, label: `${sheet.month}/${sheet.year}` }, null,
+      { reason, sent: results.filter((r) => r.status === 'sent').length, failed: results.filter((r) => r.status === 'failed').length });
     const count = (s) => results.filter((r) => r.status === s).length;
     console.log(`Auto email done: ${count('sent')} sent, ${count('failed')} failed, ${count('skipped')} skipped (no email)`);
     results.filter((r) => r.status === 'failed')
@@ -56,6 +59,7 @@ function startMonthlyAutomation() {
         open.status = 'closed';
         open.closedAt = new Date();
         await open.save();
+        await audit(null, 'close', 'month', { id: open._id, label: `${open.month}/${open.year}` }, { status: 'open' }, { status: 'closed' });
         console.log(`Auto close: ${open.month}/${open.year} closed`);
       }
 
@@ -69,13 +73,14 @@ function startMonthlyAutomation() {
       const employees = await Employee.find({ active: true }).sort({ order: 1, createdAt: 1 });
       if (!employees.length) return;
       const prev = await MonthSheet.findOne().sort({ year: -1, month: -1 });
-      await MonthSheet.create({
+      const created = await MonthSheet.create({
         year: y,
         month: m,
         status: 'open',
         rows: employees.map((e) => ({ employee: e._id, name: e.name, email: e.email, rate: e.rate })),
         guest: { rate: prev ? prev.guest.rate : 30, meals: {} },
       });
+      await audit(null, 'create', 'month', { id: created._id, label: `${m}/${y}` }, null, created);
       console.log(`Auto start: new sheet ${m}/${y} created with ${employees.length} employees`);
     } catch (err) {
       console.error('Monthly automation error:', err.message);

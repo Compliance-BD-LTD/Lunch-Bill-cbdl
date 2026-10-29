@@ -1,4 +1,7 @@
-const express = require('express');
+const { createRouter } = require('./router');
+const { accountRouter } = require('./accountRoutes');
+const { requirePermission } = require('./auth');
+const { audit, snapshot } = require('./audit');
 const {
   Employee,
   MonthSheet,
@@ -10,7 +13,7 @@ const {
 const { buildMonthPdf } = require('./pdf');
 const { sendMonthEmails } = require('./mailer');
 
-const router = express.Router();
+const router = createRouter();
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -21,35 +24,24 @@ function monthLabel(sheet) {
   return `${MONTH_NAMES[sheet.month - 1]} ${sheet.year}`;
 }
 
-function requireAuth(req, res, next) {
-  if (req.session && req.session.user) return next();
-  res.status(401).json({ error: 'Not logged in' });
-}
-
-// ---------- Auth ----------
-router.post('/login', (req, res) => {
-  const { username, password } = req.body || {};
-  if (
-    username === process.env.ADMIN_USERNAME &&
-    password === process.env.ADMIN_PASSWORD &&
-    username && password
-  ) {
-    req.session.user = { username };
-    return res.json({ ok: true, user: { username } });
+router.use(accountRouter);
+router.use((req, res, next) => {
+  if (req.method === 'GET') return next();
+  let permission;
+  if (req.path.startsWith('/employees')) permission = 'employees.manage';
+  else if (/\/meal$/.test(req.path)) permission = 'meals.write';
+  else if (/\/guest$/.test(req.path)) {
+    const permissions = [];
+    if (req.body?.rate !== undefined) permissions.push('months.manage');
+    if (req.body?.day !== undefined || req.body?.rate === undefined) permissions.push('meals.write');
+    return requirePermission(...permissions)(req, res, next);
   }
-  res.status(401).json({ error: 'Wrong username or password' });
+  else if (/\/bazar(?:\/|$)/.test(req.path)) permission = 'bazar.write';
+  else if (/\/send-emails$/.test(req.path)) permission = 'emails.send';
+  else if (req.path.startsWith('/months')) permission = 'months.manage';
+  if (permission) return requirePermission(permission)(req, res, next);
+  next();
 });
-
-router.post('/logout', (req, res) => {
-  req.session.destroy(() => res.json({ ok: true }));
-});
-
-router.get('/me', (req, res) => {
-  if (req.session && req.session.user) return res.json({ user: req.session.user });
-  res.status(401).json({ error: 'Not logged in' });
-});
-
-router.use(requireAuth);
 
 // ---------- Employees ----------
 router.get('/employees', async (req, res) => {
@@ -76,6 +68,7 @@ router.post('/employees', async (req, res) => {
     await open.save();
     addedToSheet = true;
   }
+  await audit(req, 'create', 'employee', { id: emp._id, label: emp.name }, null, { ...emp.toObject(), addedToSheet });
   res.json({ ...emp.toObject(), addedToSheet });
 });
 
@@ -83,6 +76,7 @@ router.put('/employees/:id', async (req, res) => {
   const { name, email, rate, active } = req.body || {};
   const emp = await Employee.findById(req.params.id);
   if (!emp) return res.status(404).json({ error: 'Employee not found' });
+  const before = snapshot(emp);
   if (name !== undefined) emp.name = String(name).trim();
   if (email !== undefined) emp.email = String(email).trim();
   if (rate !== undefined) emp.rate = Number(rate) || 0;
@@ -100,14 +94,17 @@ router.put('/employees/:id', async (req, res) => {
       await open.save();
     }
   }
+  await audit(req, 'update', 'employee', { id: emp._id, label: emp.name }, before, emp);
   res.json(emp);
 });
 
 router.delete('/employees/:id', async (req, res) => {
   const emp = await Employee.findById(req.params.id);
   if (!emp) return res.status(404).json({ error: 'Employee not found' });
+  const before = snapshot(emp);
   emp.active = false;
   await emp.save();
+  await audit(req, 'delete', 'employee', { id: emp._id, label: emp.name }, before, emp);
   res.json({ ok: true });
 });
 
@@ -163,6 +160,7 @@ router.post('/months', async (req, res) => {
     rows: employees.map((e) => ({ employee: e._id, name: e.name, email: e.email, rate: e.rate })),
     guest: { rate: prev ? prev.guest.rate : 30, meals: {} },
   });
+  await audit(req, 'create', 'month', { id: sheet._id, label: monthLabel(sheet) }, null, sheet);
   res.json(sheet);
 });
 
@@ -187,7 +185,7 @@ function assertOpen(sheet, res) {
 function validDay(sheet, day) {
   const d = Number(day);
   const daysInMonth = new Date(sheet.year, sheet.month, 0).getDate();
-  return d >= 1 && d <= daysInMonth ? d : null;
+  return Number.isInteger(d) && d >= 1 && d <= daysInMonth ? d : null;
 }
 
 router.put('/months/:id/meal', async (req, res) => {
@@ -199,9 +197,12 @@ router.put('/months/:id/meal', async (req, res) => {
   const d = validDay(sheet, day);
   if (!d) return res.status(400).json({ error: 'Invalid day' });
   const c = Math.max(0, Math.floor(Number(count) || 0));
+  const before = { name: row.name, day: d, count: row.meals.get(String(d)) || 0 };
   if (c === 0) row.meals.delete(String(d));
   else row.meals.set(String(d), c);
   await sheet.save();
+  await audit(req, c === 0 ? 'delete' : before.count === 0 ? 'create' : 'update', 'meal',
+    { id: sheet._id, label: `${monthLabel(sheet)} / ${row.name} / ${d}` }, before, { name: row.name, day: d, count: c });
   res.json({ ok: true, totals: rowTotals(row), sheetTotals: sheetTotals(sheet) });
 });
 
@@ -209,6 +210,7 @@ router.put('/months/:id/guest', async (req, res) => {
   const sheet = await MonthSheet.findById(req.params.id);
   if (!assertOpen(sheet, res)) return;
   const { day, count, rate } = req.body || {};
+  const before = snapshot(sheet.guest);
   if (rate !== undefined) sheet.guest.rate = Math.max(0, Number(rate) || 0);
   if (day !== undefined) {
     const d = validDay(sheet, day);
@@ -218,6 +220,7 @@ router.put('/months/:id/guest', async (req, res) => {
     else sheet.guest.meals.set(String(d), c);
   }
   await sheet.save();
+  await audit(req, 'update', 'guest', { id: sheet._id, label: `${monthLabel(sheet)} / Guest${day !== undefined ? ' / ' + day : ''}` }, before, sheet.guest);
   res.json({ ok: true, sheetTotals: sheetTotals(sheet) });
 });
 
@@ -271,6 +274,7 @@ router.post('/months/:id/bazar', async (req, res) => {
     return res.status(400).json({ error: 'Bazar for this date already exists. Edit that entry instead.' });
   }
 
+  const before = snapshot(entry);
   if (entry) {
     entry.date = validDate;
     entry.items = cleanedItems;
@@ -279,6 +283,7 @@ router.post('/months/:id/bazar', async (req, res) => {
     entry = sheet.bazarEntries[sheet.bazarEntries.length - 1];
   }
   await sheet.save();
+  await audit(req, before ? 'update' : 'create', 'bazar', { id: entry._id, label: `${monthLabel(sheet)} / ${entry.date}` }, before, entry);
   res.json({
     ok: true,
     entry: { ...entry.toObject(), total: bazarEntryTotal(entry) },
@@ -292,8 +297,10 @@ router.delete('/months/:id/bazar/:entryId', async (req, res) => {
   if (!assertOpen(sheet, res)) return;
   const entry = sheet.bazarEntries.id(req.params.entryId);
   if (!entry) return res.status(404).json({ error: 'Bazar entry not found.' });
+  const before = snapshot(entry);
   entry.deleteOne();
   await sheet.save();
+  await audit(req, 'delete', 'bazar', { id: before._id, label: `${monthLabel(sheet)} / ${before.date}` }, before, null);
   res.json({ ok: true, bazarEntries: sheet.bazarEntries, total: bazarTotal(sheet) });
 });
 
@@ -303,6 +310,7 @@ router.post('/months/:id/sync-rows', async (req, res) => {
   if (!assertOpen(sheet, res)) return;
   const employees = await Employee.find({ active: true }).sort({ order: 1, createdAt: 1 });
   const have = new Set(sheet.rows.map((r) => String(r.employee)));
+  const before = snapshot(sheet.rows);
   let added = 0;
   for (const e of employees) {
     if (!have.has(String(e._id))) {
@@ -311,6 +319,7 @@ router.post('/months/:id/sync-rows', async (req, res) => {
     }
   }
   await sheet.save();
+  await audit(req, 'update', 'month', { id: sheet._id, label: `${monthLabel(sheet)} / Sync employees` }, before, sheet.rows);
   res.json({ ok: true, added, sheet });
 });
 
@@ -323,8 +332,10 @@ router.delete('/months/:id/rows/:rowId', async (req, res) => {
   if (rowTotals(row).meals > 0) {
     return res.status(400).json({ error: 'Row has meals recorded; cannot remove.' });
   }
+  const before = snapshot(row);
   row.deleteOne();
   await sheet.save();
+  await audit(req, 'delete', 'row', { id: row._id, label: `${monthLabel(sheet)} / ${row.name}` }, before, null);
   res.json({ ok: true });
 });
 
@@ -334,6 +345,7 @@ router.post('/months/:id/close', async (req, res) => {
   sheet.status = 'closed';
   sheet.closedAt = new Date();
   await sheet.save();
+  await audit(req, 'close', 'month', { id: sheet._id, label: monthLabel(sheet) }, { status: 'open' }, { status: sheet.status, closedAt: sheet.closedAt });
   res.json({ ok: true, sheet });
 });
 
@@ -344,9 +356,11 @@ router.post('/months/:id/reopen', async (req, res) => {
   if (open) {
     return res.status(400).json({ error: `${monthLabel(open)} is open. Close it before reopening another month.` });
   }
+  const before = { status: sheet.status, closedAt: sheet.closedAt };
   sheet.status = 'open';
   sheet.closedAt = undefined;
   await sheet.save();
+  await audit(req, 'reopen', 'month', { id: sheet._id, label: monthLabel(sheet) }, before, { status: sheet.status });
   res.json({ ok: true, sheet });
 });
 
@@ -369,6 +383,8 @@ router.post('/months/:id/send-emails', async (req, res) => {
     const results = await sendMonthEmails(sheet);
     sheet.emailsSentAt = new Date();
     await sheet.save();
+    await audit(req, 'send-emails', 'month', { id: sheet._id, label: monthLabel(sheet) }, null,
+      { sent: results.filter((r) => r.status === 'sent').length, failed: results.filter((r) => r.status === 'failed').length, skipped: results.filter((r) => r.status === 'skipped').length });
     res.json({ ok: true, results });
   } catch (err) {
     res.status(500).json({ error: err.message });

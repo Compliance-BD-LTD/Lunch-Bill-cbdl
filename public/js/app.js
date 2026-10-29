@@ -4,6 +4,7 @@
 const { t, getLanguage, translateError } = window.LunchBillI18n;
 
 const state = {
+  user: null,
   employees: [],
   sheet: null,        // sheet currently displayed on the Sheet tab
   readonly: false,    // true when viewing a closed/history sheet
@@ -13,6 +14,10 @@ const state = {
 
 // ---------------- helpers ----------------
 const $ = (s) => document.querySelector(s);
+function can(permission) { return state.user?.role === 'admin' || !!state.user?.permissions?.includes(permission); }
+function applyPermissions(root = document) {
+  root.querySelectorAll('[data-permission]').forEach((el) => { el.hidden = !can(el.dataset.permission); });
+}
 
 function toast(msg, isError) {
   const el = document.createElement('div');
@@ -96,6 +101,8 @@ $('#tabs').addEventListener('click', (e) => {
   if (btn.dataset.tab === 'day') renderDay();
   if (btn.dataset.tab === 'employees') renderEmployees();
   if (btn.dataset.tab === 'history') renderHistory();
+  if (btn.dataset.tab === 'users') window.LunchBillAdmin?.renderUsers();
+  if (btn.dataset.tab === 'audit') window.LunchBillAdmin?.renderAudit();
 });
 
 $('#logoutBtn').addEventListener('click', async () => {
@@ -174,6 +181,11 @@ function renderSheetToolbar() {
       } catch (e) { toast(e.message, true); }
     };
   };
+  for (const id of ['closeBtn', 'reopenBtn', 'guestRateBtn']) {
+    const button = document.getElementById(id);
+    if (button) button.hidden = !can('months.manage');
+  }
+  $('#mailBtn').hidden = !can('emails.send');
 }
 
 // ---------------- daily bazar ----------------
@@ -206,7 +218,7 @@ function formatBazarDate(value) {
 }
 
 function openBazarModal(s, editingId = null) {
-  const editable = s.status === 'open';
+  const editable = s.status === 'open' && can('bazar.write');
   const entries = [...(s.bazarEntries || [])].sort((a, b) => b.date.localeCompare(a.date));
   const editing = editingId ? entries.find((entry) => entry._id === editingId) : null;
   const range = bazarDateRange(s);
@@ -338,16 +350,17 @@ function renderSheet() {
     $('#sheetHint').hidden = true;
     $('#noMonth').hidden = false;
     setupNewMonthForm();
+    $('.new-month-form').hidden = !can('months.manage');
     return;
   }
   $('#noMonth').hidden = true;
   $('#sheetWrap').hidden = false;
-  $('#sheetHint').hidden = s.status !== 'open';
+  $('#sheetHint').hidden = s.status !== 'open' || !can('meals.write');
 
   const n = daysInMonth(s);
   const today = new Date();
   const todayDay = today.getFullYear() === s.year && today.getMonth() + 1 === s.month ? today.getDate() : 0;
-  const editable = s.status === 'open';
+  const editable = s.status === 'open' && can('meals.write');
 
   let html = `<thead><tr><th class="col-sl">${t('serial')}</th><th class="col-name">${t('employeeName')}</th>`;
   for (let d = 1; d <= n; d++) {
@@ -413,13 +426,16 @@ function esc(s) {
 
 // tap = toggle 1/0 (guest: +1) ; double-tap / long-press = enter number
 function attachCellHandlers(table) {
+  if (table.dataset.handlersAttached) return;
+  table.dataset.handlersAttached = '1';
+  const canEdit = () => state.sheet?.status === 'open' && can('meals.write');
   let pressTimer = null;
   let longPressed = false;
   let lastTap = { key: '', time: 0 };
 
   table.addEventListener('pointerdown', (e) => {
     const cell = e.target.closest('td.day-cell');
-    if (!cell) return;
+    if (!cell || !canEdit()) return;
     longPressed = false;
     pressTimer = setTimeout(() => {
       longPressed = true;
@@ -432,7 +448,7 @@ function attachCellHandlers(table) {
 
   table.addEventListener('click', (e) => {
     const cell = e.target.closest('td.day-cell');
-    if (!cell || longPressed) return;
+    if (!cell || longPressed || !canEdit()) return;
     const key = cell.dataset.row + ':' + cell.dataset.day;
     const now = Date.now();
     if (lastTap.key === key && now - lastTap.time < 350) {
@@ -449,13 +465,14 @@ function attachCellHandlers(table) {
 
   table.addEventListener('contextmenu', (e) => {
     const cell = e.target.closest('td.day-cell');
-    if (!cell) return;
+    if (!cell || !canEdit()) return;
     e.preventDefault();
     openCountModal(cell);
   });
 }
 
 function openCountModal(cell) {
+  if (!can('meals.write') || state.sheet?.status !== 'open') return;
   const s = state.sheet;
   const day = cell.dataset.day;
   const isGuest = cell.dataset.row === 'guest';
@@ -479,6 +496,7 @@ function openCountModal(cell) {
 }
 
 async function saveCell(cell, count) {
+  if (!can('meals.write') || state.sheet?.status !== 'open') return;
   const s = state.sheet;
   const day = Number(cell.dataset.day);
   const isGuest = cell.dataset.row === 'guest';
@@ -666,8 +684,10 @@ async function renderDay() {
       </div>`;
   }
   list.innerHTML = html;
+  list.querySelectorAll('.counter button').forEach((button) => { if (!can('meals.write')) button.disabled = true; });
 
   list.onclick = async (e) => {
+    if (!can('meals.write')) return;
     const btn = e.target.closest('button[data-act]');
     if (!btn) return;
     const item = btn.closest('.day-item');
@@ -726,7 +746,7 @@ async function renderEmployees() {
         <div class="nm">${esc(e.name)}</div>
         <div class="sub">${t('ratePerMeal', { rate: e.rate })} ${e.email ? '· 📧 ' + esc(e.email) : `· <i>${t('noEmail')}</i>`}${e.active ? '' : ` · ${t('inactive')}`}</div>
       </div>
-      <div class="actions">
+      <div class="actions" ${can('employees.manage') ? '' : 'hidden'}>
         <button class="btn btn-sm" data-act="edit" title="${t('edit')}">✏️</button>
         ${e.active
           ? `<button class="btn btn-sm btn-danger" data-act="off" title="${t('deactivate')}">🚫</button>`
@@ -827,7 +847,7 @@ async function renderHistory() {
         <button class="btn btn-sm" data-act="view">${t('view')}</button>
         <button class="btn btn-sm" data-act="pdf">${t('pdf')}</button>
         <button class="btn btn-sm" data-act="download">${t('download')}</button>
-        <button class="btn btn-sm" data-act="mail">${t('emails')}</button>
+        ${can('emails.send') ? `<button class="btn btn-sm" data-act="mail">${t('emails')}</button>` : ''}
       </span>
     </div>`).join('') || `<div class="card center-card"><p>${t('noMonths')}</p></div>`;
 
@@ -851,6 +871,7 @@ async function renderHistory() {
 }
 
 window.addEventListener('languagechange', () => {
+  if (!state.user) return;
   renderSheet();
   const activeTab = document.querySelector('.tab.active')?.dataset.tab;
   if (activeTab === 'day') renderDay();
@@ -859,13 +880,18 @@ window.addEventListener('languagechange', () => {
 });
 
 // ---------------- boot ----------------
-(async function init() {
+window.addEventListener('DOMContentLoaded', async function init() {
   try {
-    await api('/me');
+    const { user } = await api('/me');
+    state.user = user;
+    $('#signedInUser').textContent = `${user.name} · ${user.roleName}`;
+    $('#syncRowsBtn').dataset.permission = 'months.manage';
+    applyPermissions();
+    window.LunchBillAdmin?.init(user);
   } catch { return; }
   try {
     await loadCurrent();
   } catch (e) {
     toast(e.message, true);
   }
-})();
+});
