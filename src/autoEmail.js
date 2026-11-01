@@ -1,6 +1,7 @@
 const { Employee, MonthSheet } = require('./models');
 const { sendMonthEmails } = require('./mailer');
 const { audit } = require('./audit');
+const { refreshEmployeeVisibility } = require('./sheetEmployees');
 
 const CHECK_EVERY_MS = 5 * 60 * 1000; // 5 minutes
 
@@ -39,6 +40,7 @@ function startMonthlyAutomation() {
     try {
       const now = new Date();
       const open = await MonthSheet.findOne({ status: 'open' });
+      await refreshEmployeeVisibility(open);
 
       // 1. month-end emails
       if (emailOn && open && !open.autoEmailedAt) {

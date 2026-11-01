@@ -13,7 +13,7 @@ test('role access, account lifecycle, session cookies and audit reports', async 
   let server;
   try {
     await mongoose.connect(memory.getUri('isolated-access-tests'));
-    const { User, Role, AuditLog } = require('../src/models');
+    const { User, Role, AuditLog, Employee, MonthSheet, sheetTotals } = require('../src/models');
     await User.init();
     const { createApp } = require('../server');
     server = createApp().listen(0, '127.0.0.1');
@@ -208,6 +208,60 @@ test('role access, account lifecycle, session cookies and audit reports', async 
       await request(admin, '/audit-logs?from=2026-02-30', 'GET', undefined, 400);
       await request(admin, '/audit-logs?from=2026-10-30&to=2026-10-29', 'GET', undefined, 400);
       await request(admin, '/audit-logs?page=Infinity', 'GET', undefined, 400);
+    });
+
+    await t.test('removed employees disappear immediately without losing meals or changing closed history', async () => {
+      const path = `/months/${sheet._id}`;
+      const worker = (await request(admin, '/employees', 'POST', { name: 'Removed worker', rate: 40 })).data;
+      const current = (await request(admin, '/months/current')).data;
+      const row = current.rows.find((item) => item.employee === worker._id);
+      await request(admin, path + '/meal', 'PUT', { rowId: row._id, day: 4, count: 3 });
+      const totalsBefore = (await request(admin, '/months')).data.find((item) => item._id === sheet._id).totals;
+      const history = await MonthSheet.create({ year: 2026, month: 9, status: 'closed',
+        rows: [{ employee: worker._id, name: worker.name, rate: 40, meals: { 4: 2 } }] });
+
+      await request(admin, '/employees/' + worker._id, 'PUT', { active: false });
+      for (const endpoint of ['/months/current', path]) {
+        const visible = (await request(admin, endpoint)).data;
+        assert.ok(!visible.rows.some((item) => item.employee === worker._id));
+      }
+      const report = (await request(admin, '/months')).data.find((item) => item._id === sheet._id);
+      assert.equal(report.workers, current.rows.length - 1);
+      assert.equal(report.totals.grandMeals, totalsBefore.grandMeals - 3);
+      assert.equal(report.totals.grandAmount, totalsBefore.grandAmount - 120);
+      const stored = await MonthSheet.findById(sheet._id);
+      assert.equal(stored.rows.id(row._id).meals.get('4'), 3);
+      assert.equal(stored.rows.id(row._id).hidden, true);
+      assert.equal(sheetTotals(stored).grandAmount, report.totals.grandAmount);
+      await request(admin, path + '/meal', 'PUT', { rowId: row._id, day: 4, count: 9 }, 404);
+      const emails = (await request(admin, path + '/send-emails', 'POST', {})).data.results;
+      assert.ok(!emails.some((item) => item.name === worker.name));
+      const synced = (await request(admin, path + '/sync-rows', 'POST', {})).data.sheet;
+      assert.ok(!synced.rows.some((item) => item.employee === worker._id));
+      const old = (await request(admin, '/months/' + history._id)).data;
+      assert.equal(old.rows[0].meals['4'], 2);
+
+      await request(admin, '/employees/' + worker._id, 'PUT', { active: true });
+      const restored = (await request(admin, '/months/current')).data.rows.filter((item) => item.employee === worker._id);
+      assert.equal(restored.length, 1);
+      assert.equal(restored[0]._id, row._id);
+      assert.equal(restored[0].meals['4'], 3);
+      await request(admin, '/employees/' + worker._id, 'DELETE');
+      assert.ok(!(await request(admin, '/months/current')).data.rows.some((item) => item.employee === worker._id));
+    });
+
+    await t.test('previously inactive employees are hidden on read and remain hidden after closing', async () => {
+      const worker = (await request(admin, '/employees', 'POST', { name: 'Legacy inactive worker' })).data;
+      // Simulate the old implementation, which only changed Employee.active.
+      await Employee.updateOne({ _id: worker._id }, { $set: { active: false } });
+      const path = `/months/${sheet._id}`;
+      assert.ok(!(await request(admin, path)).data.rows.some((item) => item.employee === worker._id));
+      const closed = (await request(admin, path + '/close', 'POST', {})).data.sheet;
+      assert.ok(!closed.rows.some((item) => item.employee === worker._id));
+      await request(admin, '/employees/' + worker._id, 'PUT', { active: true });
+      assert.ok(!(await request(admin, path)).data.rows.some((item) => item.employee === worker._id));
+      const reopened = (await request(admin, path + '/reopen', 'POST', {})).data.sheet;
+      assert.ok(reopened.rows.some((item) => item.employee === worker._id));
     });
   } finally {
     if (server) await new Promise((resolve, reject) => server.close((err) => err ? reject(err) : resolve()));

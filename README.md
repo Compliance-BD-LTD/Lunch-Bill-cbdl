@@ -52,7 +52,7 @@ Get-NetTCPConnection -LocalPort 3000 -State Listen | ForEach-Object { Stop-Proce
 ## Employees
 
 - Add / edit / deactivate in the **Employees** tab. Add each person's **email address** there so they receive their bill.
-- Deactivated workers stay in old sheets but are excluded from new months.
+- Deactivated workers disappear from the open sheet, Day Entry, PDF and bill emails. Their meal records are kept and restored if reactivated in that month. Closed sheets keep their saved history; new months include only active employees.
 - Someone joined mid-month? Add them, then press **"Add new employees to current sheet"**.
 
 ## Users, roles and activity reports

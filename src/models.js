@@ -45,6 +45,8 @@ const sheetRowSchema = new mongoose.Schema({
   name: { type: String, required: true },
   email: { type: String, default: '' },
   rate: { type: Number, required: true },
+  // Keep removed employees' meals so reactivation can restore the same row.
+  hidden: { type: Boolean, default: false },
   // meals["5"] = number of meals on day 5
   meals: { type: Map, of: Number, default: {} },
 });
@@ -82,6 +84,17 @@ const monthSheetSchema = new mongoose.Schema(
 );
 
 monthSheetSchema.index({ year: 1, month: 1 }, { unique: true });
+monthSheetSchema.set('toJSON', {
+  flattenMaps: true,
+  transform(doc, result) {
+    result.rows = visibleRows(result);
+    return result;
+  },
+});
+
+function visibleRows(sheet) {
+  return sheet.rows.filter((row) => !row.hidden);
+}
 
 function rowTotals(row) {
   let meals = 0;
@@ -92,7 +105,7 @@ function rowTotals(row) {
 function sheetTotals(sheet) {
   let meals = 0;
   let amount = 0;
-  for (const row of sheet.rows) {
+  for (const row of visibleRows(sheet)) {
     const t = rowTotals(row);
     meals += t.meals;
     amount += t.amount;
@@ -125,6 +138,7 @@ module.exports = {
   Employee: mongoose.model('Employee', employeeSchema),
   MonthSheet: mongoose.model('MonthSheet', monthSheetSchema),
   rowTotals,
+  visibleRows,
   sheetTotals,
   bazarEntryTotal,
   bazarTotal,

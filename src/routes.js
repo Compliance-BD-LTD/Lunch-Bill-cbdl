@@ -7,12 +7,14 @@ const {
   MonthSheet,
   AuditLog,
   rowTotals,
+  visibleRows,
   sheetTotals,
   bazarEntryTotal,
   bazarTotal,
 } = require('./models');
 const { buildMonthPdf } = require('./pdf');
 const { sendMonthEmails } = require('./mailer');
+const { refreshEmployeeVisibility, findMonthSheet } = require('./sheetEmployees');
 
 const router = createRouter();
 
@@ -84,8 +86,8 @@ router.put('/employees/:id', async (req, res) => {
   if (active !== undefined) emp.active = !!active;
   await emp.save();
 
-  // keep the open sheet's snapshot (email/rate/name) in sync so bills use fresh info
-  const open = await MonthSheet.findOne({ status: 'open' });
+  // Keep visibility and billing details in sync without erasing meal records.
+  const open = await refreshEmployeeVisibility(await MonthSheet.findOne({ status: 'open' }));
   if (open) {
     const row = open.rows.find((r) => String(r.employee) === String(emp._id));
     if (row) {
@@ -105,6 +107,8 @@ router.delete('/employees/:id', async (req, res) => {
   const before = snapshot(emp);
   emp.active = false;
   await emp.save();
+  const open = await refreshEmployeeVisibility(await MonthSheet.findOne({ status: 'open' }));
+  if (open) await open.save();
   await audit(req, 'delete', 'employee', { id: emp._id, label: emp.name }, before, emp);
   res.json({ ok: true });
 });
@@ -112,6 +116,7 @@ router.delete('/employees/:id', async (req, res) => {
 // ---------- Month sheets ----------
 router.get('/months', async (req, res) => {
   const sheets = await MonthSheet.find().sort({ year: -1, month: -1 });
+  await Promise.all(sheets.map(refreshEmployeeVisibility));
   res.json(
     sheets.map((s) => ({
       _id: s._id,
@@ -123,13 +128,14 @@ router.get('/months', async (req, res) => {
       closedAt: s.closedAt,
       totals: sheetTotals(s),
       bazarTotal: bazarTotal(s),
-      workers: s.rows.length,
+      workers: visibleRows(s).length,
     }))
   );
 });
 
 router.get('/months/current', async (req, res) => {
   const sheet = await MonthSheet.findOne({ status: 'open' }).sort({ year: -1, month: -1 });
+  await refreshEmployeeVisibility(sheet);
   res.json(sheet || null);
 });
 
@@ -166,14 +172,14 @@ router.post('/months', async (req, res) => {
 });
 
 router.get('/months/:id', async (req, res) => {
-  const sheet = await MonthSheet.findById(req.params.id);
+  const sheet = await findMonthSheet(req.params.id);
   if (!sheet) return res.status(404).json({ error: 'Sheet not found' });
   res.json(sheet);
 });
 
 // Includes older audit records, whose entityId already contains the sheet ID.
 router.get('/months/:id/meal-changes', requireAdmin, async (req, res) => {
-  const sheet = await MonthSheet.findById(req.params.id);
+  const sheet = await findMonthSheet(req.params.id);
   if (!sheet) return res.status(404).json({ error: 'Sheet not found' });
   const logs = await AuditLog.find({ entityId: String(sheet._id), entity: { $in: ['meal', 'guest'] } })
     .sort({ createdAt: -1, _id: -1 }).lean();
@@ -199,11 +205,11 @@ function validDay(sheet, day) {
 }
 
 router.put('/months/:id/meal', async (req, res) => {
-  const sheet = await MonthSheet.findById(req.params.id);
+  const sheet = await findMonthSheet(req.params.id);
   if (!assertOpen(sheet, res)) return;
   const { rowId, day, count } = req.body || {};
   const row = sheet.rows.id(rowId);
-  if (!row) return res.status(404).json({ error: 'Row not found' });
+  if (!row || row.hidden) return res.status(404).json({ error: 'Row not found' });
   const d = validDay(sheet, day);
   if (!d) return res.status(400).json({ error: 'Invalid day' });
   const c = Math.max(0, Math.floor(Number(count) || 0));
@@ -219,7 +225,7 @@ router.put('/months/:id/meal', async (req, res) => {
 });
 
 router.put('/months/:id/guest', async (req, res) => {
-  const sheet = await MonthSheet.findById(req.params.id);
+  const sheet = await findMonthSheet(req.params.id);
   if (!assertOpen(sheet, res)) return;
   const { day, count, rate } = req.body || {};
   const before = snapshot(sheet.guest);
@@ -268,7 +274,7 @@ function cleanBazarItems(items) {
 }
 
 router.post('/months/:id/bazar', async (req, res) => {
-  const sheet = await MonthSheet.findById(req.params.id);
+  const sheet = await findMonthSheet(req.params.id);
   if (!assertOpen(sheet, res)) return;
   const { entryId, date, items } = req.body || {};
   const validDate = validBazarDate(sheet, date);
@@ -306,7 +312,7 @@ router.post('/months/:id/bazar', async (req, res) => {
 });
 
 router.delete('/months/:id/bazar/:entryId', async (req, res) => {
-  const sheet = await MonthSheet.findById(req.params.id);
+  const sheet = await findMonthSheet(req.params.id);
   if (!assertOpen(sheet, res)) return;
   const entry = sheet.bazarEntries.id(req.params.entryId);
   if (!entry) return res.status(404).json({ error: 'Bazar entry not found.' });
@@ -319,7 +325,7 @@ router.delete('/months/:id/bazar/:entryId', async (req, res) => {
 
 // add active employees that are missing from the open sheet (joined mid-month)
 router.post('/months/:id/sync-rows', async (req, res) => {
-  const sheet = await MonthSheet.findById(req.params.id);
+  const sheet = await findMonthSheet(req.params.id);
   if (!assertOpen(sheet, res)) return;
   const employees = await Employee.find({ active: true }).sort({ order: 1, createdAt: 1 });
   const have = new Set(sheet.rows.map((r) => String(r.employee)));
@@ -338,7 +344,7 @@ router.post('/months/:id/sync-rows', async (req, res) => {
 
 // remove a row that has no meals (added by mistake)
 router.delete('/months/:id/rows/:rowId', async (req, res) => {
-  const sheet = await MonthSheet.findById(req.params.id);
+  const sheet = await findMonthSheet(req.params.id);
   if (!assertOpen(sheet, res)) return;
   const row = sheet.rows.id(req.params.rowId);
   if (!row) return res.status(404).json({ error: 'Row not found' });
@@ -353,7 +359,7 @@ router.delete('/months/:id/rows/:rowId', async (req, res) => {
 });
 
 router.post('/months/:id/close', async (req, res) => {
-  const sheet = await MonthSheet.findById(req.params.id);
+  const sheet = await findMonthSheet(req.params.id);
   if (!assertOpen(sheet, res)) return;
   sheet.status = 'closed';
   sheet.closedAt = new Date();
@@ -363,7 +369,7 @@ router.post('/months/:id/close', async (req, res) => {
 });
 
 router.post('/months/:id/reopen', async (req, res) => {
-  const sheet = await MonthSheet.findById(req.params.id);
+  const sheet = await findMonthSheet(req.params.id);
   if (!sheet) return res.status(404).json({ error: 'Sheet not found' });
   const open = await MonthSheet.findOne({ status: 'open', _id: { $ne: sheet._id } });
   if (open) {
@@ -372,6 +378,7 @@ router.post('/months/:id/reopen', async (req, res) => {
   const before = { status: sheet.status, closedAt: sheet.closedAt };
   sheet.status = 'open';
   sheet.closedAt = undefined;
+  await refreshEmployeeVisibility(sheet);
   await sheet.save();
   await audit(req, 'reopen', 'month', { id: sheet._id, label: monthLabel(sheet) }, before, { status: sheet.status });
   res.json({ ok: true, sheet });
@@ -379,7 +386,7 @@ router.post('/months/:id/reopen', async (req, res) => {
 
 // ---------- PDF ----------
 router.get('/months/:id/pdf', async (req, res) => {
-  const sheet = await MonthSheet.findById(req.params.id);
+  const sheet = await findMonthSheet(req.params.id);
   if (!sheet) return res.status(404).json({ error: 'Sheet not found' });
   const filename = `Lunch_Bill_${MONTH_NAMES[sheet.month - 1]}_${sheet.year}.pdf`;
   res.setHeader('Content-Type', 'application/pdf');
@@ -390,7 +397,7 @@ router.get('/months/:id/pdf', async (req, res) => {
 
 // ---------- Email ----------
 router.post('/months/:id/send-emails', async (req, res) => {
-  const sheet = await MonthSheet.findById(req.params.id);
+  const sheet = await findMonthSheet(req.params.id);
   if (!sheet) return res.status(404).json({ error: 'Sheet not found' });
   try {
     const results = await sendMonthEmails(sheet);

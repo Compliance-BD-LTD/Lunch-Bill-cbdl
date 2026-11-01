@@ -1,5 +1,5 @@
 const nodemailer = require('nodemailer');
-const { rowTotals } = require('./models');
+const { rowTotals, visibleRows } = require('./models');
 
 const LOGO_URL = 'https://res.cloudinary.com/dxfwwgik2/image/upload/v1784432567/CBDL_Logo_dty14b.png';
 
@@ -67,7 +67,7 @@ async function sendMonthEmails(sheet) {
   const transport = getTransport();
   const label = `${MONTH_NAMES[sheet.month - 1]} ${sheet.year}`;
   const results = [];
-  for (const row of sheet.rows) {
+  for (const row of visibleRows(sheet)) {
     if (!row.email) {
       results.push({ name: row.name, email: '', status: 'skipped', detail: 'no email address' });
       continue;

@@ -783,7 +783,8 @@ async function toggleEmployee(emp, active) {
   try {
     await api('/employees/' + emp._id, { method: 'PUT', body: { active } });
     toast(t(active ? 'employeeReactivated' : 'employeeDeactivated', { name: emp.name }));
-    renderEmployees();
+    await renderEmployees();
+    if (state.sheet && state.sheet._id === state.openSheetId) await loadCurrent();
   } catch (e) { toast(e.message, true); }
 }
 

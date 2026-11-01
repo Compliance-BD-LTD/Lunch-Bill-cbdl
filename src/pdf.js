@@ -1,7 +1,7 @@
 const path = require('path');
 const fs = require('fs');
 const PDFDocument = require('pdfkit');
-const { rowTotals, sheetTotals } = require('./models');
+const { rowTotals, sheetTotals, visibleRows } = require('./models');
 
 const LOGO_PATH = path.join(__dirname, '..', 'public', 'img', 'logo.png');
 // logo.png is ~5.1:1 (width:height)
@@ -41,7 +41,7 @@ function buildMonthPdf(sheet, stream) {
   const rowFont = 8.5;
   const dayFont = 8;
 
-  const allRows = sheet.rows.map((r) => ({
+  const allRows = visibleRows(sheet).map((r) => ({
     name: `${r.name} (${r.rate})`,
     rate: r.rate,
     meals: r.meals,
